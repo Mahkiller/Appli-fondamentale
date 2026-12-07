@@ -43,7 +43,7 @@ class CatalogRepository {
        JOIN customers c ON c.id = o.customer_id
        JOIN users u ON u.id = o.user_id
        LEFT JOIN order_lines ol ON ol.order_id = o.id
-       WHERE o.id = :id
+       WHERE o.id = :id AND o.deleted_at IS NULL
        GROUP BY o.id, c.nom, c.telephone, c.adresse, u.prenom, u.nom"
     );
     $statement->execute([':id' => (int)$id]);
@@ -139,6 +139,8 @@ class CatalogRepository {
       $conditions[] = 'c.deleted_at IS NULL';
     } elseif ($type === 'produits') {
       $conditions[] = 'p.deleted_at IS NULL';
+    } elseif ($type === 'commandes') {
+      $conditions[] = 'o.deleted_at IS NULL';
     }
 
     $where = $conditions ? ' WHERE ' . implode(' AND ', $conditions) : '';
@@ -174,5 +176,119 @@ class CatalogRepository {
       'sort' => isset($definition['sorts'][$sort]) ? $sort : 'id',
       'direction' => $direction === 'DESC' ? 'desc' : 'asc',
     ];
+  }
+
+  public function archive($type, $id, $userId) {
+    $tables = ['clients' => 'customers', 'produits' => 'products', 'commandes' => 'orders'];
+    if (!isset($tables[$type])) {
+      throw new InvalidArgumentException('Type d’archive inconnu.');
+    }
+
+    $this->pdo->beginTransaction();
+    try {
+      $snapshot = $this->snapshot($type, $id);
+      if ($snapshot === null) {
+        $this->pdo->rollBack();
+        return false;
+      }
+
+      $snapshotJson = json_encode($snapshot, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+      if ($snapshotJson === false) {
+        throw new RuntimeException('Impossible d’archiver les données : ' . json_last_error_msg());
+      }
+
+      $archive = $this->pdo->prepare(
+        'INSERT INTO deleted_records (entity_type, entity_id, snapshot_json, deleted_by)
+         VALUES (:entity_type, :entity_id, :snapshot_json, :deleted_by)'
+      );
+      $archive->execute([
+        ':entity_type' => $type,
+        ':entity_id' => (int)$id,
+        ':snapshot_json' => $snapshotJson,
+        ':deleted_by' => (int)$userId,
+      ]);
+
+      $update = $this->pdo->prepare(
+        'UPDATE ' . $tables[$type] . ' SET deleted_at = CURRENT_TIMESTAMP
+         WHERE id = :id AND deleted_at IS NULL'
+      );
+      $update->execute([':id' => (int)$id]);
+      if ($update->rowCount() !== 1) {
+        throw new RuntimeException('Cet élément a déjà été supprimé.');
+      }
+
+      $this->pdo->commit();
+      return true;
+    } catch (Throwable $error) {
+      if ($this->pdo->inTransaction()) {
+        $this->pdo->rollBack();
+      }
+      throw $error;
+    }
+  }
+
+  public function deletedRecords() {
+    $records = $this->pdo->query(
+      "SELECT d.id, d.entity_type, d.entity_id, d.snapshot_json, d.deleted_at,
+              u.prenom || ' ' || u.nom AS deleted_by_name
+       FROM deleted_records d
+       LEFT JOIN users u ON u.id = d.deleted_by
+       ORDER BY d.deleted_at DESC, d.id DESC"
+    )->fetchAll();
+
+    foreach ($records as &$record) {
+      $record['snapshot'] = json_decode($record['snapshot_json'], true);
+      if (!is_array($record['snapshot'])) {
+        throw new RuntimeException('Une archive contient des données JSON invalides.');
+      }
+      unset($record['snapshot_json']);
+    }
+    unset($record);
+
+    return $records;
+  }
+
+  private function snapshot($type, $id) {
+    $queries = [
+      'clients' => [
+        'record' => 'SELECT id, nom, telephone, adresse, created_at FROM customers
+                     WHERE id = :id AND deleted_at IS NULL',
+        'related' => 'SELECT id, statut, created_at FROM orders WHERE customer_id = :id ORDER BY id',
+      ],
+      'produits' => [
+        'record' => 'SELECT p.id, p.nom, p.description, p.prix, c.nom AS category_name
+                     FROM products p JOIN categories c ON c.id = p.category_id
+                     WHERE p.id = :id AND p.deleted_at IS NULL',
+        'related' => 'SELECT ol.order_id, ol.quantite, ol.prix_unitaire
+                      FROM order_lines ol WHERE ol.product_id = :id ORDER BY ol.id',
+      ],
+      'commandes' => [
+        'record' => 'SELECT o.id, o.customer_id, c.nom AS customer_name, o.user_id,
+                            o.statut, o.created_at
+                     FROM orders o JOIN customers c ON c.id = o.customer_id
+                     WHERE o.id = :id AND o.deleted_at IS NULL',
+        'related' => 'SELECT ol.id, ol.product_id, p.nom AS product_name,
+                             ol.quantite, ol.prix_unitaire
+                      FROM order_lines ol JOIN products p ON p.id = ol.product_id
+                      WHERE ol.order_id = :id ORDER BY ol.id',
+      ],
+    ];
+
+    if (!isset($queries[$type])) {
+      throw new InvalidArgumentException('Type de suppression inconnu.');
+    }
+
+    $recordQuery = $this->pdo->prepare($queries[$type]['record']);
+    $recordQuery->execute([':id' => (int)$id]);
+    $record = $recordQuery->fetch();
+    if (!$record) {
+      return null;
+    }
+
+    $relatedQuery = $this->pdo->prepare($queries[$type]['related']);
+    $relatedQuery->execute([':id' => (int)$id]);
+    $record['related_records'] = $relatedQuery->fetchAll();
+
+    return $record;
   }
 }

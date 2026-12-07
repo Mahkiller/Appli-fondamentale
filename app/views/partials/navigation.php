@@ -9,6 +9,11 @@
               <a class="nav-link <?= ($activePath ?? '') === $path ? 'active' : '' ?>" <?= ($activePath ?? '') === $path ? 'aria-current="page"' : '' ?> href="<?= e($path) ?>"><?= e($label) ?></a>
             </li>
           <?php endforeach; ?>
+          <?php if (in_array($user['role'], ['gestionnaire', 'administrateur'], true)): ?>
+            <li class="nav-item">
+              <a class="nav-link <?= ($activePath ?? '') === '/admin/archive' ? 'active' : '' ?>" <?= ($activePath ?? '') === '/admin/archive' ? 'aria-current="page"' : '' ?> href="/admin/archive">Archives</a>
+            </li>
+          <?php endif; ?>
           <?php if ($user['role'] === 'administrateur'): ?>
             <li class="nav-item">
               <a class="nav-link <?= ($activePath ?? '') === '/admin/users' ? 'active' : '' ?>" <?= ($activePath ?? '') === '/admin/users' ? 'aria-current="page"' : '' ?> href="/admin/users">Gestion des rôles</a>

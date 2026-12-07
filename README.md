@@ -6,6 +6,10 @@ Prérequis : PHP 7.4+ avec pdo_sqlite et mbstring, Composer.
     php database/init.php
     php -S localhost:8000 -t public
 
+`php database/init.php` recrée la base et efface les données déjà présentes. Le schéma est défini dans `database/schema.sql` et les données de démonstration (plats et descriptions inclus) dans `database/seed.sql`.
+
+Pour mettre à jour une base existante sans effacer ses données, exécutez `php database/migrate.php`. Les gestionnaires et administrateurs peuvent supprimer un client, un produit ou une commande après confirmation. La suppression est logique : l’élément est masqué, ses données liées restent en place et une copie JSON est enregistrée dans `deleted_records`, visible depuis le menu **Archives**.
+
 Ouvrir http://localhost:8000/login
 
 Comptes de démo (mot de passe : gargote123) : admin@gargote.mg, gestion@gargote.mg, caisse@gargote.mg

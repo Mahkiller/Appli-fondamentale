@@ -27,6 +27,7 @@ CREATE TABLE IF NOT EXISTS products (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   category_id INTEGER NOT NULL REFERENCES categories(id) ON DELETE RESTRICT,
   nom TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
   prix INTEGER NOT NULL CHECK (prix >= 0), -- en ariary
   deleted_at TEXT
 );
@@ -35,7 +36,8 @@ CREATE TABLE IF NOT EXISTS orders (
   customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE RESTRICT,
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
   statut TEXT NOT NULL DEFAULT 'en_cours' CHECK (statut IN ('en_cours','payee','annulee')),
-  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  deleted_at TEXT
 );
 CREATE TABLE IF NOT EXISTS order_lines (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -48,3 +50,12 @@ CREATE TABLE IF NOT EXISTS login_attempts (
   email TEXT NOT NULL COLLATE NOCASE,
   attempted_at INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS deleted_records (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  entity_type TEXT NOT NULL CHECK (entity_type IN ('clients','produits','commandes')),
+  entity_id INTEGER NOT NULL,
+  snapshot_json TEXT NOT NULL,
+  deleted_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  deleted_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_deleted_records_deleted_at ON deleted_records(deleted_at);

@@ -14,6 +14,12 @@
     <h1 class="h2 mb-1"><?= e($title) ?></h1>
     <p class="text-muted mb-0"><?= e($description) ?></p>
   </div>
+  <?php if (!empty($deleted)): ?>
+    <div class="alert alert-success" role="status">
+      L’élément a été archivé. Ses données et ses éléments liés restent conservés.
+      <?php if (!empty($canDelete)): ?> <a href="/admin/archive">Consulter les archives</a><?php endif; ?>
+    </div>
+  <?php endif; ?>
 
   <form method="get" action="/<?= e($type) ?>" class="card card-body mb-4">
     <div class="row g-3 align-items-end">
@@ -94,11 +100,12 @@
               </a>
             </th>
           <?php endforeach; ?>
+          <?php if (!empty($canDelete)): ?><th scope="col">Actions</th><?php endif; ?>
         </tr>
       </thead>
       <tbody>
         <?php if (!$result['rows']): ?>
-          <tr><td class="text-center text-muted py-4" colspan="<?= count($result['columns']) ?>">Aucun résultat pour ces critères.</td></tr>
+          <tr><td class="text-center text-muted py-4" colspan="<?= count($result['columns']) + (!empty($canDelete) ? 1 : 0) ?>">Aucun résultat pour ces critères.</td></tr>
         <?php else: ?>
           <?php foreach ($result['rows'] as $row): ?>
             <?php $detailUrl = $type === 'produits' ? '/produits/' . $row['id'] : ($type === 'commandes' ? '/commandes/' . $row['id'] : ''); ?>
@@ -122,6 +129,14 @@
                   <?php endif; ?>
                 </td>
               <?php endforeach; ?>
+              <?php if (!empty($canDelete)): ?>
+                <td>
+                  <form method="post" action="/<?= e($type) ?>/<?= e($row['id']) ?>/delete" onsubmit="return confirm('Archiver cet élément ? Les données liées seront conservées.')">
+                    <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
+                    <button class="btn btn-outline-danger btn-sm" type="submit">Supprimer</button>
+                  </form>
+                </td>
+              <?php endif; ?>
             </tr>
           <?php endforeach; ?>
         <?php endif; ?>

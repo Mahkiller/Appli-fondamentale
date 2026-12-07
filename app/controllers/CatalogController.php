@@ -33,6 +33,7 @@ class CatalogController {
     $perPage = 10;
     $result = $repository->list($type, $filters, $sort, $direction, $page, $perPage);
     $page = $result['page'];
+    $canDelete = $user && in_array($user['role'], ['gestionnaire', 'administrateur'], true);
 
     Flight::render('lists/index', [
       'user' => $user,
@@ -46,11 +47,13 @@ class CatalogController {
       'perPage' => $perPage,
       'categories' => $type === 'produits' ? $repository->categories() : [],
       'statuses' => ['en_cours' => 'En cours', 'payee' => 'Payée', 'annulee' => 'Annulée'],
+      'canDelete' => $canDelete,
+      'deleted' => self::queryString($request->query->supprime) === '1',
     ]);
   }
 
   public static function detail($type, $id) {
-    $user = require_login();
+    $user = $type === 'produits' ? current_user() : require_login();
     $id = filter_var($id, FILTER_VALIDATE_INT);
     if (!$id || $id < 1 || !in_array($type, ['produits', 'commandes'], true)) {
       Flight::response()->status(404);
@@ -79,6 +82,38 @@ class CatalogController {
       'type' => $type,
       'detail' => $detail,
       'items' => $items,
+    ]);
+  }
+
+  public static function delete($type, $id) {
+    $user = require_login(['gestionnaire', 'administrateur']);
+    csrf_check();
+
+    $id = filter_var($id, FILTER_VALIDATE_INT);
+    if (!$id || $id < 1 || !in_array($type, ['clients', 'produits', 'commandes'], true)) {
+      Flight::response()->status(404);
+      Flight::render('errors/404', ['user' => $user]);
+      return;
+    }
+
+    $repository = new CatalogRepository(Flight::db());
+    if (!$repository->archive($type, $id, $user['id'])) {
+      Flight::response()->status(404);
+      Flight::render('errors/404', ['user' => $user]);
+      return;
+    }
+
+    Flight::redirect('/' . $type . '?supprime=1');
+  }
+
+  public static function archive() {
+    $user = require_login(['gestionnaire', 'administrateur']);
+    $records = (new CatalogRepository(Flight::db()))->deletedRecords();
+    Flight::render('admin/archive', [
+      'user' => $user,
+      'activePath' => '/admin/archive',
+      'records' => $records,
+      'entityLabels' => ['clients' => 'Client', 'produits' => 'Produit', 'commandes' => 'Commande'],
     ]);
   }
 
