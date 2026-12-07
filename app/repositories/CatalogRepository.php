@@ -4,6 +4,21 @@ class CatalogRepository {
 
   public function __construct(PDO $pdo) { $this->pdo = $pdo; }
 
+  public function featuredProducts($limit = 5) {
+    $statement = $this->pdo->prepare("
+      SELECT p.nom, c.nom AS category_name, p.prix
+      FROM products p
+      JOIN categories c ON c.id = p.category_id
+      WHERE p.deleted_at IS NULL
+      ORDER BY p.id DESC
+      LIMIT :limit
+    ");
+    $statement->bindValue(':limit', max(1, min(10, (int)$limit)), PDO::PARAM_INT);
+    $statement->execute();
+
+    return $statement->fetchAll();
+  }
+
   public function categories() {
     return $this->pdo->query('SELECT id, nom FROM categories ORDER BY nom')->fetchAll();
   }

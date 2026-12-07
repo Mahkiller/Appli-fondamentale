@@ -84,8 +84,9 @@ class AuthController {
   }
 
   public static function home() {
-    $user = require_login();
-    Flight::render('home', ['user' => $user]);
+    $user = current_user();
+    $products = (new CatalogRepository(Flight::db()))->featuredProducts(5);
+    Flight::render('home', ['user' => $user, 'products' => $products]);
   }
 
   public static function users() {

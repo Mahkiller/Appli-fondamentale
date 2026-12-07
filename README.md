@@ -17,3 +17,5 @@ Une route associe une adresse (URL) et une méthode HTTP à une action de l’ap
 Si une adresse ne correspond à aucune route, l’application renvoie le statut HTTP `404` et affiche une page « Page introuvable » avec un lien de retour à l’accueil.
 
 Les listes proposent une recherche, un filtre adapté aux données, un tri par colonne et une pagination.
+
+L’accueil (`/`) et le catalogue des produits (`/produits`) sont consultables en visiteur, sans connexion. Les pages des clients et des commandes restent réservées aux utilisateurs connectés.

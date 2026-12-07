@@ -15,8 +15,11 @@
             </li>
           <?php endif; ?>
         <?php else: ?>
-          <li class="nav-item"><a class="nav-link" href="/login">Connexion</a></li>
-          <li class="nav-item"><a class="nav-link" href="/register">Inscription</a></li>
+          <?php foreach (['/' => 'Accueil', '/produits' => 'Catalogue'] as $path => $label): ?>
+            <li class="nav-item">
+              <a class="nav-link <?= ($activePath ?? '') === $path ? 'active' : '' ?>" <?= ($activePath ?? '') === $path ? 'aria-current="page"' : '' ?> href="<?= e($path) ?>"><?= e($label) ?></a>
+            </li>
+          <?php endforeach; ?>
         <?php endif; ?>
       </ul>
       <?php if (!empty($user)): ?>
@@ -25,6 +28,11 @@
           <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
           <button class="btn btn-outline-light btn-sm" type="submit">Se déconnecter</button>
         </form>
+      <?php else: ?>
+        <div class="d-flex gap-2">
+          <a class="btn btn-outline-light btn-sm" href="/login">Connexion</a>
+          <a class="btn btn-light btn-sm" href="/register">Inscription</a>
+        </div>
       <?php endif; ?>
     </div>
   </div>

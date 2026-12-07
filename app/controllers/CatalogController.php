@@ -7,7 +7,7 @@ class CatalogController {
   ];
 
   public static function index($type) {
-    $user = require_login();
+    $user = $type === 'produits' ? current_user() : require_login();
     $request = Flight::request();
     $pageInfo = self::$pages[$type];
 
