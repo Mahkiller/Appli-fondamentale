@@ -60,7 +60,12 @@
 
   <div class="d-flex justify-content-between align-items-center mb-2">
     <p class="text-muted mb-0"><?= e($result['total']) ?> résultat<?= $result['total'] > 1 ? 's' : '' ?></p>
-    <span class="small text-muted"><?= in_array($type, ['produits', 'commandes'], true) ? 'Cliquer sur une ligne pour voir le détail; en-têtes pour trier' : 'Cliquer sur un en-tête pour trier' ?></span>
+    <div class="d-flex align-items-center gap-3">
+      <span class="small text-muted"><?= in_array($type, ['produits', 'commandes'], true) ? 'Cliquer sur une ligne pour voir le détail; en-têtes pour trier' : 'Cliquer sur un en-tête pour trier' ?></span>
+      <?php if ($canManage && in_array($type, ['produits', 'commandes'], true)): ?>
+        <a class="btn btn-primary btn-sm" href="/<?= e($type) ?>/create">Créer <?= $type === 'produits' ? 'un produit' : 'une commande' ?></a>
+      <?php endif; ?>
+    </div>
   </div>
   <div class="table-responsive bg-white border rounded">
     <table class="table table-striped table-hover align-middle mb-0">

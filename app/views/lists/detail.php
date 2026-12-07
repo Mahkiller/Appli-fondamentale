@@ -12,7 +12,10 @@
   <p><a class="btn btn-outline-secondary" href="/<?= e($type) ?>">Retour à la liste</a></p>
 
   <?php if ($type === 'produits'): ?>
-    <h1 class="h2 mb-4"><?= e($detail['nom']) ?></h1>
+    <div class="d-flex justify-content-between align-items-start gap-3 mb-4">
+      <h1 class="h2 mb-0"><?= e($detail['nom']) ?></h1>
+      <?php if ($canManage): ?><a class="btn btn-primary" href="/produits/<?= e($detail['id']) ?>/edit">Modifier</a><?php endif; ?>
+    </div>
     <section class="card" aria-label="Détails du produit">
       <div class="card-body">
         <dl class="row mb-0">
@@ -35,7 +38,10 @@
         <h1 class="h2 mb-2">Commande #<?= e($detail['id']) ?></h1>
         <span class="badge <?= e($statusClasses[$detail['statut']] ?? 'bg-secondary') ?>"><?= e($statusLabels[$detail['statut']] ?? $detail['statut']) ?></span>
       </div>
-      <p class="h4 mb-0"><?= e(number_format((float)$detail['montant_total'], 0, ',', ' ')) ?> Ar</p>
+      <div class="d-flex align-items-center gap-3">
+        <p class="h4 mb-0"><?= e(number_format((float)$detail['montant_total'], 0, ',', ' ')) ?> Ar</p>
+        <?php if ($canManage): ?><a class="btn btn-primary" href="/commandes/<?= e($detail['id']) ?>/edit">Modifier</a><?php endif; ?>
+      </div>
     </div>
 
     <section class="card mb-4" aria-label="Informations de la commande">

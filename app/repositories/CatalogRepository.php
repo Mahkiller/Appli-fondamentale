@@ -8,9 +8,99 @@ class CatalogRepository {
     return $this->pdo->query('SELECT id, nom FROM categories ORDER BY nom')->fetchAll();
   }
 
+  public function customers() {
+    return $this->pdo->query('SELECT id, nom FROM customers WHERE deleted_at IS NULL ORDER BY nom')->fetchAll();
+  }
+
+  public function products() {
+    return $this->pdo->query('SELECT id, nom, prix FROM products WHERE deleted_at IS NULL ORDER BY nom')->fetchAll();
+  }
+
+  public function categoryExists($id) {
+    $statement = $this->pdo->prepare('SELECT 1 FROM categories WHERE id = ?');
+    $statement->execute([(int)$id]);
+    return (bool)$statement->fetchColumn();
+  }
+
+  public function customerExists($id) {
+    $statement = $this->pdo->prepare('SELECT 1 FROM customers WHERE id = ? AND deleted_at IS NULL');
+    $statement->execute([(int)$id]);
+    return (bool)$statement->fetchColumn();
+  }
+
+  public function productExists($id) {
+    $statement = $this->pdo->prepare('SELECT 1 FROM products WHERE id = ? AND deleted_at IS NULL');
+    $statement->execute([(int)$id]);
+    return (bool)$statement->fetchColumn();
+  }
+
+  public function createProduct(array $values) {
+    $statement = $this->pdo->prepare('INSERT INTO products(category_id, nom, prix) VALUES(?, ?, ?)');
+    $statement->execute([$values['category_id'], $values['nom'], $values['prix']]);
+    return (int)$this->pdo->lastInsertId();
+  }
+
+  public function updateProduct($id, array $values) {
+    $statement = $this->pdo->prepare('UPDATE products SET category_id = ?, nom = ?, prix = ? WHERE id = ? AND deleted_at IS NULL');
+    $statement->execute([$values['category_id'], $values['nom'], $values['prix'], (int)$id]);
+    return $statement->rowCount() > 0;
+  }
+
+  public function createOrder(array $values, $userId) {
+    $this->pdo->beginTransaction();
+    try {
+      $statement = $this->pdo->prepare('INSERT INTO orders(customer_id, user_id, statut) VALUES(?, ?, ?)');
+      $statement->execute([$values['customer_id'], (int)$userId, $values['statut']]);
+      $orderId = (int)$this->pdo->lastInsertId();
+      $this->saveOrderLines($orderId, $values['lines']);
+      $this->pdo->commit();
+      return $orderId;
+    } catch (Throwable $error) {
+      if ($this->pdo->inTransaction()) $this->pdo->rollBack();
+      throw $error;
+    }
+  }
+
+  public function updateOrder($id, array $values) {
+    $this->pdo->beginTransaction();
+    try {
+      $oldLines = $this->pdo->prepare('SELECT product_id, prix_unitaire FROM order_lines WHERE order_id = ?');
+      $oldLines->execute([(int)$id]);
+      $preservedPrices = [];
+      foreach ($oldLines->fetchAll() as $oldLine) {
+        $preservedPrices[(int)$oldLine['product_id']] = (int)$oldLine['prix_unitaire'];
+      }
+      $statement = $this->pdo->prepare('UPDATE orders SET customer_id = ?, statut = ? WHERE id = ?');
+      $statement->execute([$values['customer_id'], $values['statut'], (int)$id]);
+      if ($statement->rowCount() === 0 && !$this->findOrder($id)) {
+        throw new RuntimeException('Commande introuvable.');
+      }
+      $delete = $this->pdo->prepare('DELETE FROM order_lines WHERE order_id = ?');
+      $delete->execute([(int)$id]);
+      $this->saveOrderLines((int)$id, $values['lines'], $preservedPrices);
+      $this->pdo->commit();
+      return (int)$id;
+    } catch (Throwable $error) {
+      if ($this->pdo->inTransaction()) $this->pdo->rollBack();
+      throw $error;
+    }
+  }
+
+  private function saveOrderLines($orderId, array $lines, array $preservedPrices = []) {
+    $productQuery = $this->pdo->prepare('SELECT prix FROM products WHERE id = ? AND deleted_at IS NULL');
+    $insert = $this->pdo->prepare('INSERT INTO order_lines(order_id, product_id, quantite, prix_unitaire) VALUES(?, ?, ?, ?)');
+    foreach ($lines as $line) {
+      $productQuery->execute([(int)$line['product_id']]);
+      $currentPrice = $productQuery->fetchColumn();
+      if ($currentPrice === false) throw new RuntimeException('Un produit de la commande est introuvable.');
+      $price = $preservedPrices[(int)$line['product_id']] ?? (int)$currentPrice;
+      $insert->execute([(int)$orderId, (int)$line['product_id'], (int)$line['quantity'], (int)$price]);
+    }
+  }
+
   public function findProduct($id) {
     $statement = $this->pdo->prepare(
-      'SELECT p.id, p.nom, p.prix, c.nom AS category_name
+      'SELECT p.id, p.category_id, p.nom, p.prix, c.nom AS category_name
        FROM products p JOIN categories c ON c.id = p.category_id
        WHERE p.id = :id AND p.deleted_at IS NULL'
     );
@@ -20,7 +110,7 @@ class CatalogRepository {
 
   public function findOrder($id) {
     $statement = $this->pdo->prepare(
-      "SELECT o.id, o.statut, o.created_at, c.nom AS customer_name,
+      "SELECT o.id, o.customer_id, o.statut, o.created_at, c.nom AS customer_name,
               c.telephone AS customer_telephone, c.adresse AS customer_address,
               u.prenom || ' ' || u.nom AS employee_name,
               COALESCE(SUM(ol.quantite * ol.prix_unitaire), 0) AS montant_total
@@ -37,7 +127,7 @@ class CatalogRepository {
 
   public function findOrderLines($orderId) {
     $statement = $this->pdo->prepare(
-      'SELECT p.nom AS product_name, ol.quantite, ol.prix_unitaire,
+      'SELECT p.id AS product_id, p.nom AS product_name, ol.quantite, ol.prix_unitaire,
               ol.quantite * ol.prix_unitaire AS line_total
        FROM order_lines ol JOIN products p ON p.id = ol.product_id
        WHERE ol.order_id = :order_id
