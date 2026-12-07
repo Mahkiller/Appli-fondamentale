@@ -2,7 +2,7 @@
 
 Prérequis : PHP 7.4+ avec pdo_sqlite et mbstring, Composer.
 
-    composer update
+    composer install
     php database/init.php
     php -S localhost:8000 -t public
 
