@@ -1,7 +1,9 @@
 <?php
 require_once __DIR__ . '/controllers/AuthController.php';
+require_once __DIR__ . '/controllers/CatalogController.php';
 require_once __DIR__ . '/services/Validator.php';
 require_once __DIR__ . '/services/UserService.php';
+require_once __DIR__ . '/repositories/CatalogRepository.php';
 require_once __DIR__ . '/repositories/UserRepository.php';
 
 Flight::route('GET /register', ['AuthController', 'showRegister']);
@@ -14,6 +16,10 @@ Flight::route('POST /logout', ['AuthController', 'logout']);
 Flight::route('GET /', ['AuthController', 'home']);
 Flight::route('GET /admin/users', ['AuthController', 'users']);
 Flight::route('POST /admin/users/role', ['AuthController', 'updateUserRole']);
+Flight::route('GET /clients', function () { CatalogController::index('clients'); });
+Flight::route('GET /produits', function () { CatalogController::index('produits'); });
+Flight::route('GET /commandes', function () { CatalogController::index('commandes'); });
 Flight::map('notFound', function () {
-  Flight::response()->status(404)->write('<h1>Page introuvable</h1><a href="/">Accueil</a>')->send();
+  Flight::response()->status(404);
+  Flight::render('errors/404', ['user' => current_user()]);
 });

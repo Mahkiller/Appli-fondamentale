@@ -1,0 +1,124 @@
+<?php
+class CatalogRepository {
+  private $pdo;
+
+  public function __construct(PDO $pdo) { $this->pdo = $pdo; }
+
+  public function categories() {
+    return $this->pdo->query('SELECT id, nom FROM categories ORDER BY nom')->fetchAll();
+  }
+
+  public function list($type, array $filters, $sort, $direction, $page, $perPage) {
+    $definitions = [
+      'clients' => [
+        'from' => 'customers c',
+        'select' => 'c.id, c.nom, c.telephone, c.adresse',
+        'search' => ['c.nom', "COALESCE(c.telephone, '')", "COALESCE(c.adresse, '')"],
+        'sorts' => ['id' => 'c.id', 'nom' => 'c.nom', 'telephone' => 'c.telephone', 'adresse' => 'c.adresse'],
+        'columns' => [
+          ['key' => 'nom', 'label' => 'Nom'],
+          ['key' => 'telephone', 'label' => 'Téléphone'],
+          ['key' => 'adresse', 'label' => 'Adresse'],
+        ],
+        'filter' => 'contact',
+      ],
+      'produits' => [
+        'from' => 'products p JOIN categories c ON c.id = p.category_id',
+        'select' => 'p.id, p.nom, c.nom AS category_name, p.prix',
+        'search' => ['p.nom', 'c.nom'],
+        'sorts' => ['id' => 'p.id', 'nom' => 'p.nom', 'category' => 'category_name', 'prix' => 'p.prix'],
+        'columns' => [
+          ['key' => 'nom', 'label' => 'Produit'],
+          ['key' => 'category_name', 'label' => 'Catégorie'],
+          ['key' => 'prix', 'label' => 'Prix'],
+        ],
+        'filter' => 'category',
+      ],
+      'commandes' => [
+        'from' => 'orders o JOIN customers c ON c.id = o.customer_id JOIN users u ON u.id = o.user_id LEFT JOIN order_lines ol ON ol.order_id = o.id',
+        'select' => "o.id, c.nom AS customer_name, o.statut, o.created_at, COALESCE(SUM(ol.quantite * ol.prix_unitaire), 0) AS montant_total",
+        'search' => ['CAST(o.id AS TEXT)', 'c.nom', "CASE o.statut WHEN 'en_cours' THEN 'En cours' WHEN 'payee' THEN 'Payée' ELSE 'Annulée' END", "u.prenom || ' ' || u.nom"],
+        'sorts' => ['id' => 'o.id', 'client' => 'customer_name', 'statut' => 'o.statut', 'date' => 'o.created_at', 'montant' => 'montant_total'],
+        'columns' => [
+          ['key' => 'id', 'label' => 'N°'],
+          ['key' => 'customer_name', 'label' => 'Client'],
+          ['key' => 'statut', 'label' => 'Statut'],
+          ['key' => 'created_at', 'label' => 'Date'],
+          ['key' => 'montant_total', 'label' => 'Montant'],
+        ],
+        'filter' => 'status',
+      ],
+    ];
+
+    if (!isset($definitions[$type])) {
+      throw new InvalidArgumentException('Type de liste inconnu.');
+    }
+
+    $definition = $definitions[$type];
+    $conditions = [];
+    $parameters = [];
+    $search = $filters['search'];
+
+    if ($search !== '') {
+      $searchConditions = [];
+      foreach ($definition['search'] as $index => $expression) {
+        $parameter = ':search_' . $index;
+        $searchConditions[] = $expression . ' LIKE ' . $parameter;
+        $parameters[$parameter] = '%' . $search . '%';
+      }
+      $conditions[] = '(' . implode(' OR ', $searchConditions) . ')';
+    }
+
+    if ($type === 'clients' && $filters['contact'] === 'with') {
+      $conditions[] = "c.telephone IS NOT NULL AND c.telephone <> ''";
+    } elseif ($type === 'clients' && $filters['contact'] === 'without') {
+      $conditions[] = "(c.telephone IS NULL OR c.telephone = '')";
+    } elseif ($type === 'produits' && $filters['category'] !== '') {
+      $conditions[] = 'p.category_id = :category_id';
+      $parameters[':category_id'] = (int)$filters['category'];
+    } elseif ($type === 'commandes' && $filters['status'] !== '') {
+      $conditions[] = 'o.statut = :status';
+      $parameters[':status'] = $filters['status'];
+    }
+
+    if ($type === 'clients') {
+      $conditions[] = 'c.deleted_at IS NULL';
+    } elseif ($type === 'produits') {
+      $conditions[] = 'p.deleted_at IS NULL';
+    }
+
+    $where = $conditions ? ' WHERE ' . implode(' AND ', $conditions) : '';
+    $groupBy = $type === 'commandes' ? ' GROUP BY o.id, c.nom, u.prenom, u.nom' : '';
+
+    $countExpression = $type === 'commandes' ? 'COUNT(DISTINCT o.id)' : 'COUNT(*)';
+    $count = $this->pdo->prepare('SELECT ' . $countExpression . ' FROM ' . $definition['from'] . $where);
+    $count->execute($parameters);
+    $total = (int)$count->fetchColumn();
+    $pages = max(1, (int)ceil($total / $perPage));
+    $page = min($page, $pages);
+
+    $sortColumn = $definition['sorts'][$sort] ?? $definition['sorts']['id'];
+    $direction = $direction === 'desc' ? 'DESC' : 'ASC';
+    $offset = ($page - 1) * $perPage;
+    $sql = 'SELECT ' . $definition['select'] . ' FROM ' . $definition['from'] . $where . $groupBy
+      . ' ORDER BY ' . $sortColumn . ' ' . $direction . ', ' . $definition['sorts']['id'] . ' DESC'
+      . ' LIMIT :limit OFFSET :offset';
+    $statement = $this->pdo->prepare($sql);
+    foreach ($parameters as $name => $value) {
+      $statement->bindValue($name, $value);
+    }
+    $statement->bindValue(':limit', (int)$perPage, PDO::PARAM_INT);
+    $statement->bindValue(':offset', (int)$offset, PDO::PARAM_INT);
+    $statement->execute();
+
+    return [
+      'rows' => $statement->fetchAll(),
+      'columns' => $definition['columns'],
+      'total' => $total,
+      'pages' => $pages,
+      'page' => $page,
+      'sort' => isset($definition['sorts'][$sort]) ? $sort : 'id',
+      'direction' => $direction === 'DESC' ? 'desc' : 'asc',
+    ];
+  }
+}

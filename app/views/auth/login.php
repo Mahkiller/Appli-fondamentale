@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="/css/bootstrap.min.css">
 </head>
 <body class="bg-light">
+<?php $user = null; include __DIR__ . '/../partials/navigation.php'; ?>
 <main class="container mt-5" style="max-width:420px">
   <h1 class="h3 mb-4">Gargote : connexion</h1>
   <?php if ($error): ?><div class="alert alert-danger" role="alert"><?= e($error) ?></div><?php endif; ?>

@@ -7,10 +7,10 @@
   <link rel="stylesheet" href="/css/bootstrap.min.css">
 </head>
 <body class="bg-light">
+<?php $user = $admin; $activePath = '/admin/users'; include __DIR__ . '/../partials/navigation.php'; ?>
 <main class="container mt-5">
   <div class="d-flex justify-content-between align-items-center mb-4">
     <h1 class="h3 mb-0">Gestion des rôles</h1>
-    <a class="btn btn-outline-secondary" href="/">Retour à l’accueil</a>
   </div>
 
   <div class="table-responsive">

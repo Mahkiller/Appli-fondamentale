@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><?= e($title) ?> | Gargote</title>
+  <link rel="stylesheet" href="/css/bootstrap.min.css">
+</head>
+<body class="bg-light">
+<?php include __DIR__ . '/../partials/navigation.php'; ?>
+<main class="container py-4">
+  <div class="mb-4">
+    <h1 class="h2 mb-1"><?= e($title) ?></h1>
+    <p class="text-muted mb-0"><?= e($description) ?></p>
+  </div>
+
+  <form method="get" action="/<?= e($type) ?>" class="card card-body mb-4">
+    <div class="row g-3 align-items-end">
+      <div class="col-md-5">
+        <label for="search" class="form-label">Recherche</label>
+        <input id="search" name="search" type="search" class="form-control" value="<?= e($filters['search']) ?>" placeholder="Saisir un nom ou un mot-clé">
+      </div>
+      <?php if ($type === 'clients'): ?>
+        <div class="col-md-3">
+          <label for="contact" class="form-label">Téléphone</label>
+          <select id="contact" name="contact" class="form-select">
+            <option value="" <?= $filters['contact'] === '' ? 'selected' : '' ?>>Tous les clients</option>
+            <option value="with" <?= $filters['contact'] === 'with' ? 'selected' : '' ?>>Téléphone renseigné</option>
+            <option value="without" <?= $filters['contact'] === 'without' ? 'selected' : '' ?>>Sans téléphone</option>
+          </select>
+        </div>
+      <?php elseif ($type === 'produits'): ?>
+        <div class="col-md-3">
+          <label for="category" class="form-label">Catégorie</label>
+          <select id="category" name="category" class="form-select">
+            <option value="">Toutes les catégories</option>
+            <?php foreach ($categories as $category): ?>
+              <option value="<?= e($category['id']) ?>" <?= $filters['category'] === (string)$category['id'] ? 'selected' : '' ?>><?= e($category['nom']) ?></option>
+            <?php endforeach; ?>
+          </select>
+        </div>
+      <?php elseif ($type === 'commandes'): ?>
+        <div class="col-md-3">
+          <label for="status" class="form-label">Statut</label>
+          <select id="status" name="status" class="form-select">
+            <option value="">Tous les statuts</option>
+            <?php foreach ($statuses as $value => $label): ?>
+              <option value="<?= e($value) ?>" <?= $filters['status'] === $value ? 'selected' : '' ?>><?= e($label) ?></option>
+            <?php endforeach; ?>
+          </select>
+        </div>
+      <?php endif; ?>
+      <div class="col-md-auto">
+        <button class="btn btn-primary" type="submit">Filtrer</button>
+        <a class="btn btn-outline-secondary" href="/<?= e($type) ?>">Réinitialiser</a>
+      </div>
+    </div>
+  </form>
+
+  <div class="d-flex justify-content-between align-items-center mb-2">
+    <p class="text-muted mb-0"><?= e($result['total']) ?> résultat<?= $result['total'] > 1 ? 's' : '' ?></p>
+    <span class="small text-muted">Cliquer sur un en-tête pour trier</span>
+  </div>
+  <div class="table-responsive bg-white border rounded">
+    <table class="table table-striped table-hover align-middle mb-0">
+      <thead>
+        <tr>
+          <?php foreach ($result['columns'] as $column): ?>
+            <?php
+              $sortKeys = [
+                'nom' => 'nom', 'telephone' => 'telephone', 'adresse' => 'adresse',
+                'category_name' => 'category', 'prix' => 'prix', 'id' => 'id',
+                'customer_name' => 'client', 'statut' => 'statut',
+                'created_at' => 'date', 'montant_total' => 'montant',
+              ];
+              $columnSort = $sortKeys[$column['key']] ?? 'id';
+              $nextDirection = $result['sort'] === $columnSort && $result['direction'] === 'asc' ? 'desc' : 'asc';
+              $query = array_filter([
+                'search' => $filters['search'],
+                'contact' => $filters['contact'],
+                'category' => $filters['category'],
+                'status' => $filters['status'],
+                'sort' => $columnSort,
+                'direction' => $nextDirection,
+              ], function ($value) { return $value !== ''; });
+            ?>
+            <th scope="col">
+              <a class="link-dark text-decoration-none" href="/<?= e($type) ?>?<?= e(http_build_query($query)) ?>">
+                <?= e($column['label']) ?>
+                <?php if ($result['sort'] === $columnSort): ?>
+                  <span aria-hidden="true"><?= $result['direction'] === 'asc' ? '↑' : '↓' ?></span>
+                <?php endif; ?>
+              </a>
+            </th>
+          <?php endforeach; ?>
+        </tr>
+      </thead>
+      <tbody>
+        <?php if (!$result['rows']): ?>
+          <tr><td class="text-center text-muted py-4" colspan="<?= count($result['columns']) ?>">Aucun résultat pour ces critères.</td></tr>
+        <?php else: ?>
+          <?php foreach ($result['rows'] as $row): ?>
+            <tr>
+              <?php foreach ($result['columns'] as $column): ?>
+                <?php $value = $row[$column['key']] ?? ''; ?>
+                <td>
+                  <?php if ($column['key'] === 'statut'): ?>
+                    <?php $statusLabels = ['en_cours' => 'En cours', 'payee' => 'Payée', 'annulee' => 'Annulée']; ?>
+                    <?= e($statusLabels[$value] ?? $value) ?>
+                  <?php elseif ($column['key'] === 'prix' || $column['key'] === 'montant_total'): ?>
+                    <?= e(number_format((float)$value, 0, ',', ' ')) ?> Ar
+                  <?php elseif ($column['key'] === 'created_at'): ?>
+                    <?= e(date('d/m/Y H:i', strtotime($value))) ?>
+                  <?php else: ?>
+                    <?= e($value !== '' ? $value : '—') ?>
+                  <?php endif; ?>
+                </td>
+              <?php endforeach; ?>
+            </tr>
+          <?php endforeach; ?>
+        <?php endif; ?>
+      </tbody>
+    </table>
+  </div>
+
+  <?php if ($result['pages'] > 1): ?>
+    <nav class="mt-4" aria-label="Pagination">
+      <ul class="pagination justify-content-center">
+        <?php for ($pageNumber = 1; $pageNumber <= $result['pages']; $pageNumber++): ?>
+          <?php
+            $pageQuery = array_filter([
+              'search' => $filters['search'],
+              'contact' => $filters['contact'],
+              'category' => $filters['category'],
+              'status' => $filters['status'],
+              'sort' => $result['sort'],
+              'direction' => $result['direction'],
+              'page' => $pageNumber,
+            ], function ($value) { return $value !== ''; });
+          ?>
+          <li class="page-item <?= $pageNumber === $page ? 'active' : '' ?>">
+            <a class="page-link" href="/<?= e($type) ?>?<?= e(http_build_query($pageQuery)) ?>" <?= $pageNumber === $page ? 'aria-current="page"' : '' ?>><?= e($pageNumber) ?></a>
+          </li>
+        <?php endfor; ?>
+      </ul>
+    </nav>
+  <?php endif; ?>
+</main>
+</body>
+</html>
