@@ -88,6 +88,30 @@ class AuthController {
     Flight::render('home', ['user' => $user]);
   }
 
+  public static function users() {
+    $admin = require_login(['administrateur']);
+    $repo = new UserRepository(Flight::db());
+    Flight::render('admin/users', ['admin' => $admin, 'users' => $repo->findAllWithRole()]);
+  }
+
+  public static function updateUserRole() {
+    csrf_check();
+    $admin = require_login(['administrateur']);
+    $req = Flight::request();
+    $userId = filter_var($req->data->user_id, FILTER_VALIDATE_INT);
+    $role = (string)$req->data->role;
+    $allowedRoles = ['utilisateur', 'gestionnaire', 'administrateur'];
+
+    if (!$userId || !in_array($role, $allowedRoles, true) || (int)$admin['id'] === $userId) {
+      Flight::halt(400, 'Modification du rôle invalide.');
+      return;
+    }
+
+    $repo = new UserRepository(Flight::db());
+    $repo->updateRole($userId, $role);
+    Flight::redirect('/admin/users');
+  }
+
   public static function postRegister() {
     csrf_check();
     $pdo  = Flight::db();

@@ -30,6 +30,15 @@ class UserRepository {
     return $st->fetch() ?: null;
   }
 
+  public function findAllWithRole() {
+    return $this->pdo->query("SELECT id, nom, prenom, email, role FROM users ORDER BY nom, prenom")->fetchAll();
+  }
+
+  public function updateRole($id, $role) {
+    $st = $this->pdo->prepare("UPDATE users SET role=? WHERE id=?");
+    return $st->execute([(string)$role, (int)$id]);
+  }
+
   public function countAttempts($email, $since) {
     $st = $this->pdo->prepare("SELECT COUNT(*) FROM login_attempts WHERE email=? AND attempted_at>?");
     $st->execute([$email, $since]);
