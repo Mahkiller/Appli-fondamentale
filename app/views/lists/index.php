@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title><?= e($title) ?> | Gargote</title>
   <link rel="stylesheet" href="/css/bootstrap.min.css">
+  <link rel="stylesheet" href="/css/catalog.css">
 </head>
 <body class="bg-light">
 <?php include __DIR__ . '/../partials/navigation.php'; ?>
@@ -59,7 +60,7 @@
 
   <div class="d-flex justify-content-between align-items-center mb-2">
     <p class="text-muted mb-0"><?= e($result['total']) ?> résultat<?= $result['total'] > 1 ? 's' : '' ?></p>
-    <span class="small text-muted">Cliquer sur un en-tête pour trier</span>
+    <span class="small text-muted"><?= in_array($type, ['produits', 'commandes'], true) ? 'Cliquer sur une ligne pour voir le détail; en-têtes pour trier' : 'Cliquer sur un en-tête pour trier' ?></span>
   </div>
   <div class="table-responsive bg-white border rounded">
     <table class="table table-striped table-hover align-middle mb-0">
@@ -100,11 +101,16 @@
           <tr><td class="text-center text-muted py-4" colspan="<?= count($result['columns']) ?>">Aucun résultat pour ces critères.</td></tr>
         <?php else: ?>
           <?php foreach ($result['rows'] as $row): ?>
-            <tr>
+            <?php $detailUrl = $type === 'produits' ? '/produits/' . $row['id'] : ($type === 'commandes' ? '/commandes/' . $row['id'] : ''); ?>
+            <tr<?= $detailUrl !== '' ? ' class="catalog-row" data-detail-url="' . e($detailUrl) . '"' : '' ?>>
               <?php foreach ($result['columns'] as $column): ?>
                 <?php $value = $row[$column['key']] ?? ''; ?>
                 <td>
-                  <?php if ($column['key'] === 'statut'): ?>
+                  <?php if ($type === 'produits' && $column['key'] === 'nom'): ?>
+                    <a class="link-dark fw-semibold" href="<?= e($detailUrl) ?>"><?= e($value !== '' ? $value : '—') ?></a>
+                  <?php elseif ($type === 'commandes' && $column['key'] === 'id'): ?>
+                    <a class="link-dark fw-semibold" href="<?= e($detailUrl) ?>">N° <?= e($value) ?></a>
+                  <?php elseif ($column['key'] === 'statut'): ?>
                     <?php $statusLabels = ['en_cours' => 'En cours', 'payee' => 'Payée', 'annulee' => 'Annulée']; ?>
                     <?= e($statusLabels[$value] ?? $value) ?>
                   <?php elseif ($column['key'] === 'prix' || $column['key'] === 'montant_total'): ?>
@@ -146,5 +152,6 @@
     </nav>
   <?php endif; ?>
 </main>
+<script src="/js/list-details.js" defer></script>
 </body>
 </html>

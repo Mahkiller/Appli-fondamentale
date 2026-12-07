@@ -17,7 +17,9 @@ Flight::route('GET /', ['AuthController', 'home']);
 Flight::route('GET /admin/users', ['AuthController', 'users']);
 Flight::route('POST /admin/users/role', ['AuthController', 'updateUserRole']);
 Flight::route('GET /clients', function () { CatalogController::index('clients'); });
+Flight::route('GET /produits/@id:[0-9]+', function ($id) { CatalogController::detail('produits', $id); });
 Flight::route('GET /produits', function () { CatalogController::index('produits'); });
+Flight::route('GET /commandes/@id:[0-9]+', function ($id) { CatalogController::detail('commandes', $id); });
 Flight::route('GET /commandes', function () { CatalogController::index('commandes'); });
 Flight::map('notFound', function () {
   Flight::response()->status(404);

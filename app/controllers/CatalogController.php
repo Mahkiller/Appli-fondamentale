@@ -49,6 +49,39 @@ class CatalogController {
     ]);
   }
 
+  public static function detail($type, $id) {
+    $user = require_login();
+    $id = filter_var($id, FILTER_VALIDATE_INT);
+    if (!$id || $id < 1 || !in_array($type, ['produits', 'commandes'], true)) {
+      Flight::response()->status(404);
+      Flight::render('errors/404', ['user' => $user]);
+      return;
+    }
+
+    $repository = new CatalogRepository(Flight::db());
+    if ($type === 'produits') {
+      $detail = $repository->findProduct($id);
+      $items = [];
+    } else {
+      $detail = $repository->findOrder($id);
+      $items = $detail ? $repository->findOrderLines($id) : [];
+    }
+
+    if (!$detail) {
+      Flight::response()->status(404);
+      Flight::render('errors/404', ['user' => $user]);
+      return;
+    }
+
+    Flight::render('lists/detail', [
+      'user' => $user,
+      'activePath' => '/' . $type,
+      'type' => $type,
+      'detail' => $detail,
+      'items' => $items,
+    ]);
+  }
+
   private static function queryString($value) {
     return is_string($value) || is_numeric($value) ? trim((string)$value) : '';
   }

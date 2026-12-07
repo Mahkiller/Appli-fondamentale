@@ -23,6 +23,45 @@ class CatalogRepository {
     return $this->pdo->query('SELECT id, nom FROM categories ORDER BY nom')->fetchAll();
   }
 
+  public function findProduct($id) {
+    $statement = $this->pdo->prepare(
+      'SELECT p.id, p.nom, p.prix, c.nom AS category_name
+       FROM products p JOIN categories c ON c.id = p.category_id
+       WHERE p.id = :id AND p.deleted_at IS NULL'
+    );
+    $statement->execute([':id' => (int)$id]);
+    return $statement->fetch() ?: null;
+  }
+
+  public function findOrder($id) {
+    $statement = $this->pdo->prepare(
+      "SELECT o.id, o.statut, o.created_at, c.nom AS customer_name,
+              c.telephone AS customer_telephone, c.adresse AS customer_address,
+              u.prenom || ' ' || u.nom AS employee_name,
+              COALESCE(SUM(ol.quantite * ol.prix_unitaire), 0) AS montant_total
+       FROM orders o
+       JOIN customers c ON c.id = o.customer_id
+       JOIN users u ON u.id = o.user_id
+       LEFT JOIN order_lines ol ON ol.order_id = o.id
+       WHERE o.id = :id
+       GROUP BY o.id, c.nom, c.telephone, c.adresse, u.prenom, u.nom"
+    );
+    $statement->execute([':id' => (int)$id]);
+    return $statement->fetch() ?: null;
+  }
+
+  public function findOrderLines($orderId) {
+    $statement = $this->pdo->prepare(
+      'SELECT p.nom AS product_name, ol.quantite, ol.prix_unitaire,
+              ol.quantite * ol.prix_unitaire AS line_total
+       FROM order_lines ol JOIN products p ON p.id = ol.product_id
+       WHERE ol.order_id = :order_id
+       ORDER BY ol.id'
+    );
+    $statement->execute([':order_id' => (int)$orderId]);
+    return $statement->fetchAll();
+  }
+
   public function list($type, array $filters, $sort, $direction, $page, $perPage) {
     $definitions = [
       'clients' => [
