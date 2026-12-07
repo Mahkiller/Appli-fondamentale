@@ -44,7 +44,52 @@ class AuthController {
     }
   }
 
+  public static function showLogin() {
+    if (current_user()) { Flight::redirect('/'); return; }
+    Flight::render('auth/login', ['email' => '', 'error' => '']);
+  }
+
+  public static function postLogin() {
+    csrf_check();
+    $repo = new UserRepository(Flight::db());
+    $req = Flight::request();
+    $email = trim((string)$req->data->email);
+    $password = (string)$req->data->password;
+
+    // 5 échecs maximum sur 15 minutes pour une adresse
+    if ($repo->countAttempts($email, time() - 900) >= 5) {
+      Flight::render('auth/login', ['email' => $email, 'error' => 'Trop de tentatives. Réessayez dans 15 minutes.']);
+      return;
+    }
+
+    $user = $repo->findByEmail($email);
+    if (!$user || !password_verify($password, $user['password_hash'])) {
+      $repo->addAttempt($email);
+      // message neutre : ne révèle pas si le compte existe
+      Flight::render('auth/login', ['email' => $email, 'error' => 'E-mail ou mot de passe incorrect.']);
+      return;
+    }
+
+    $repo->clearAttempts($email);
+    session_regenerate_id(true);
+    $_SESSION['user_id'] = $user['id'];
+    Flight::redirect('/');
+  }
+
+  public static function logout() {
+    csrf_check();
+    $_SESSION = [];
+    session_destroy();
+    Flight::redirect('/login');
+  }
+
+  public static function home() {
+    $user = require_login();
+    Flight::render('home', ['user' => $user]);
+  }
+
   public static function postRegister() {
+    csrf_check();
     $pdo  = Flight::db();
     $repo = new UserRepository($pdo);
     $svc  = new UserService($repo);

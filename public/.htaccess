@@ -1,5 +1,5 @@
 RewriteEngine On
-RewriteBase /flight-mvc-validation-skeleton/public/
+RewriteBase /
 
 RewriteCond %{REQUEST_FILENAME} -f [OR]
 RewriteCond %{REQUEST_FILENAME} -d

@@ -7,3 +7,11 @@ require_once __DIR__ . '/repositories/UserRepository.php';
 Flight::route('GET /register', ['AuthController', 'showRegister']);
 Flight::route('POST /register', ['AuthController', 'postRegister']);
 Flight::route('POST /api/validate/register', ['AuthController', 'validateRegisterAjax']);
+
+Flight::route('GET /login', ['AuthController', 'showLogin']);
+Flight::route('POST /login', ['AuthController', 'postLogin']);
+Flight::route('POST /logout', ['AuthController', 'logout']);
+Flight::route('GET /', ['AuthController', 'home']);
+Flight::map('notFound', function () {
+  Flight::response()->status(404)->write('<h1>Page introuvable</h1><a href="/">Accueil</a>')->send();
+});

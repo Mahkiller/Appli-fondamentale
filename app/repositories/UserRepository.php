@@ -17,4 +17,30 @@ class UserRepository {
     $st->execute([(string)$nom, (string)$prenom, (string)$email, (string)$hash, (string)$telephone]);
     return $this->pdo->lastInsertId();
   }
+
+  public function findByEmail($email) {
+    $st = $this->pdo->prepare("SELECT id, password_hash FROM users WHERE email=?");
+    $st->execute([$email]);
+    return $st->fetch() ?: null;
+  }
+
+  public function findById($id) {
+    $st = $this->pdo->prepare("SELECT id, nom, prenom, email, role FROM users WHERE id=?");
+    $st->execute([$id]);
+    return $st->fetch() ?: null;
+  }
+
+  public function countAttempts($email, $since) {
+    $st = $this->pdo->prepare("SELECT COUNT(*) FROM login_attempts WHERE email=? AND attempted_at>?");
+    $st->execute([$email, $since]);
+    return (int)$st->fetchColumn();
+  }
+
+  public function addAttempt($email) {
+    $this->pdo->prepare("INSERT INTO login_attempts VALUES(?,?)")->execute([$email, time()]);
+  }
+
+  public function clearAttempts($email) {
+    $this->pdo->prepare("DELETE FROM login_attempts WHERE email=?")->execute([$email]);
+  }
 }
