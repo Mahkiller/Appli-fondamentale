@@ -295,8 +295,10 @@
             <td
               class="text-center text-muted py-4"
               colspan="<?= count($result['columns']) + (!empty($canManageProducts) ? 1 : 0) + (!empty($canDelete) ? 1 : 0) ?>"
+              role="status"
             >
-              Aucun résultat pour ces critères.
+              Aucun résultat ne correspond à votre recherche et aux filtres sélectionnés.
+              Modifiez vos critères ou cliquez sur « Réinitialiser » pour afficher toute la liste.
             </td>
           </tr>
 
