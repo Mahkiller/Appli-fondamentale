@@ -310,6 +310,84 @@ class CatalogRepository {
     return $records;
   }
 
+  public function permanentlyDeleteArchived($archiveId) {
+    $this->pdo->beginTransaction();
+    try {
+      $archiveQuery = $this->pdo->prepare(
+        'SELECT entity_type, entity_id FROM deleted_records WHERE id = :id'
+      );
+      $archiveQuery->execute([':id' => (int)$archiveId]);
+      $archive = $archiveQuery->fetch();
+      if (!$archive) {
+        $this->pdo->rollBack();
+        return false;
+      }
+
+      $tables = [
+        'clients' => 'customers',
+        'produits' => 'products',
+        'commandes' => 'orders',
+      ];
+      if (!isset($tables[$archive['entity_type']])) {
+        throw new InvalidArgumentException('Type d’archive inconnu.');
+      }
+
+      $table = $tables[$archive['entity_type']];
+      $recordQuery = $this->pdo->prepare(
+        'SELECT deleted_at FROM ' . $table . ' WHERE id = :id'
+      );
+      $recordQuery->execute([':id' => (int)$archive['entity_id']]);
+      $record = $recordQuery->fetch();
+      if (!$record || $record['deleted_at'] === null) {
+        $this->pdo->rollBack();
+        return false;
+      }
+
+      $relatedQueries = [
+        'clients' => [
+          'sql' => 'SELECT 1 FROM orders WHERE customer_id = :id LIMIT 1',
+          'message' => 'Suppression impossible : des commandes sont encore liées à ce client. Supprimez-les définitivement avant le client.',
+        ],
+        'produits' => [
+          'sql' => 'SELECT 1 FROM order_lines WHERE product_id = :id LIMIT 1',
+          'message' => 'Suppression impossible : des lignes de commande référencent encore ce produit. Supprimez les commandes concernées définitivement avant le produit.',
+        ],
+      ];
+      if (isset($relatedQueries[$archive['entity_type']])) {
+        $relatedQuery = $this->pdo->prepare($relatedQueries[$archive['entity_type']]['sql']);
+        $relatedQuery->execute([':id' => (int)$archive['entity_id']]);
+        if ($relatedQuery->fetchColumn() !== false) {
+          throw new DomainException($relatedQueries[$archive['entity_type']]['message']);
+        }
+      }
+
+      $delete = $this->pdo->prepare(
+        'DELETE FROM ' . $table . ' WHERE id = :id AND deleted_at IS NOT NULL'
+      );
+      $delete->execute([':id' => (int)$archive['entity_id']]);
+      if ($delete->rowCount() !== 1) {
+        $this->pdo->rollBack();
+        return false;
+      }
+
+      $deleteArchives = $this->pdo->prepare(
+        'DELETE FROM deleted_records WHERE entity_type = :type AND entity_id = :id'
+      );
+      $deleteArchives->execute([
+        ':type' => $archive['entity_type'],
+        ':id' => (int)$archive['entity_id'],
+      ]);
+
+      $this->pdo->commit();
+      return true;
+    } catch (Throwable $error) {
+      if ($this->pdo->inTransaction()) {
+        $this->pdo->rollBack();
+      }
+      throw $error;
+    }
+  }
+
   private function snapshot($type, $id) {
     $queries = [
       'clients' => [

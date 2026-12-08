@@ -274,12 +274,46 @@ class CatalogController {
 
   public static function archive() {
     $user = require_login(['gestionnaire', 'administrateur']);
+    self::renderArchive($user);
+  }
+
+  public static function permanentlyDeleteArchived($archiveId) {
+    $user = require_login(['administrateur']);
+    csrf_check();
+
+    $archiveId = filter_var($archiveId, FILTER_VALIDATE_INT);
+    if (!$archiveId || $archiveId < 1) {
+      Flight::response()->status(404);
+      Flight::render('errors/404', ['user' => $user]);
+      return;
+    }
+
+    $repository = new CatalogRepository(Flight::db());
+    try {
+      if (!$repository->permanentlyDeleteArchived($archiveId)) {
+        Flight::response()->status(404);
+        Flight::render('errors/404', ['user' => $user]);
+        return;
+      }
+    } catch (DomainException $error) {
+      Flight::response()->status(409);
+      self::renderArchive($user, $error->getMessage());
+      return;
+    }
+
+    Flight::redirect('/admin/archive?supprime=1');
+  }
+
+  private static function renderArchive($user, $purgeError = '') {
     $records = (new CatalogRepository(Flight::db()))->deletedRecords();
     Flight::render('admin/archive', [
       'user' => $user,
       'activePath' => '/admin/archive',
       'records' => $records,
       'entityLabels' => ['clients' => 'Client', 'produits' => 'Produit', 'commandes' => 'Commande'],
+      'canPermanentlyDelete' => $user['role'] === 'administrateur',
+      'purgeError' => $purgeError,
+      'purged' => self::queryString(Flight::request()->query->supprime) === '1',
     ]);
   }
 

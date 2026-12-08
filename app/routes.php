@@ -17,6 +17,7 @@ Flight::route('GET /', ['AuthController', 'home']);
 Flight::route('GET /admin/users', ['AuthController', 'users']);
 Flight::route('POST /admin/users/role', ['AuthController', 'updateUserRole']);
 Flight::route('GET /admin/archive', ['CatalogController', 'archive']);
+Flight::route('POST /admin/archive/@id:[0-9]+/purge', ['CatalogController', 'permanentlyDeleteArchived']);
 Flight::route('POST /clients/@id:[0-9]+/delete', function ($id) { CatalogController::delete('clients', $id); });
 Flight::route('GET /clients', function () { CatalogController::index('clients'); });
 Flight::route('GET /produits/nouveau', ['CatalogController', 'newProduct']);
