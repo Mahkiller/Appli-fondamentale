@@ -20,9 +20,13 @@ INSERT INTO customers(nom, telephone, adresse) VALUES
   ('Client comptoir', NULL, NULL),
   ('Hery', '0320000000', 'Analakely');
 
-INSERT INTO orders(customer_id, user_id, statut) VALUES
-  (2, 3, 'payee');
+INSERT INTO orders(customer_id, user_id, statut, created_at) VALUES
+  (2, 3, 'payee', '2026-12-08 10:00:00'),
+  (2, 3, 'en_cours', '2026-12-08 11:00:00'),
+  (2, 3, 'annulee', '2026-12-07 14:30:00');
 
 INSERT INTO order_lines(order_id, product_id, quantite, prix_unitaire) VALUES
   (1, 1, 2, 6000),
-  (1, 9, 2, 500);
+  (1, 9, 2, 500),
+  (2, 4, 1, 5000),
+  (3, 2, 1, 7000);

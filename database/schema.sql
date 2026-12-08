@@ -40,6 +40,7 @@ CREATE TABLE IF NOT EXISTS orders (
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   deleted_at TEXT
 );
+CREATE INDEX IF NOT EXISTS idx_orders_status_created_at ON orders(statut, created_at);
 CREATE TABLE IF NOT EXISTS order_lines (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,

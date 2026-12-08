@@ -13,45 +13,107 @@ class CatalogController {
 
     $search = self::queryString($request->query->search);
     $sort = self::queryString($request->query->sort);
-    $direction = self::queryString($request->query->direction) === 'desc' ? 'desc' : 'asc';
+
+    $direction = self::queryString($request->query->direction) === 'desc'
+        ? 'desc'
+        : 'asc';
+
     $page = filter_var($request->query->page, FILTER_VALIDATE_INT);
     $page = $page !== false && $page > 0 ? $page : 1;
-    $contact = self::queryString($request->query->contact);
-    if (!in_array($contact, ['', 'with', 'without'], true)) $contact = '';
-    $category = filter_var($request->query->category, FILTER_VALIDATE_INT);
-    $category = $category !== false && $category > 0 ? (string)$category : '';
-    $status = self::queryString($request->query->status);
-    if (!in_array($status, ['', 'en_cours', 'payee', 'annulee'], true)) $status = '';
 
+    // Filtre des clients
+    $contact = self::queryString($request->query->contact);
+
+    if (!in_array($contact, ['', 'with', 'without'], true)) {
+        $contact = '';
+    }
+
+    // Filtre des produits
+    $category = filter_var(
+        $request->query->category,
+        FILTER_VALIDATE_INT
+    );
+
+    $category = $category !== false && $category > 0
+        ? (string)$category
+        : '';
+
+    // Filtre du statut des commandes
+    $status = self::queryString($request->query->status);
+
+    if (!in_array($status, ['', 'en_cours', 'payee', 'annulee'], true)) {
+        $status = '';
+    }
+
+    // Filtres par date des commandes
+    $dateFrom = self::validDate(
+        self::queryString($request->query->date_from)
+    );
+
+    $dateTo = self::validDate(
+        self::queryString($request->query->date_to)
+    );
+
+    // Vérifier que la date de début ne dépasse pas la date de fin
+    if ($dateFrom !== '' && $dateTo !== '' && $dateFrom > $dateTo) {
+        $dateFrom = '';
+        $dateTo = '';
+    }
+
+    // Regrouper tous les filtres
     $filters = [
-      'search' => $search,
-      'contact' => $contact,
-      'category' => $category,
-      'status' => $status,
+        'search' => $search,
+        'contact' => $contact,
+        'category' => $category,
+        'status' => $status,
+        'date_from' => $dateFrom,
+        'date_to' => $dateTo,
     ];
+
     $repository = new CatalogRepository(Flight::db());
+
     $perPage = 10;
-    $result = $repository->list($type, $filters, $sort, $direction, $page, $perPage);
+
+    $result = $repository->list(
+        $type,
+        $filters,
+        $sort,
+        $direction,
+        $page,
+        $perPage
+    );
+
     $page = $result['page'];
-    $canDelete = $user && in_array($user['role'], ['gestionnaire', 'administrateur'], true);
+
+    $canDelete = $user && in_array(
+        $user['role'],
+        ['gestionnaire', 'administrateur'],
+        true
+    );
 
     Flight::render('lists/index', [
-      'user' => $user,
-      'activePath' => '/' . $type,
-      'type' => $type,
-      'title' => $pageInfo['title'],
-      'description' => $pageInfo['description'],
-      'filters' => $filters,
-      'result' => $result,
-      'page' => $page,
-      'perPage' => $perPage,
-      'categories' => $type === 'produits' ? $repository->categories() : [],
-      'statuses' => ['en_cours' => 'En cours', 'payee' => 'Payée', 'annulee' => 'Annulée'],
-      'canDelete' => $canDelete,
-      'canManageProducts' => $type === 'produits' && $canDelete,
-      'deleted' => self::queryString($request->query->supprime) === '1',
+        'user' => $user,
+        'activePath' => '/' . $type,
+        'type' => $type,
+        'title' => $pageInfo['title'],
+        'description' => $pageInfo['description'],
+        'filters' => $filters,
+        'result' => $result,
+        'page' => $page,
+        'perPage' => $perPage,
+        'categories' => $type === 'produits'
+            ? $repository->categories()
+            : [],
+        'statuses' => [
+            'en_cours' => 'En cours',
+            'payee' => 'Payée',
+            'annulee' => 'Annulée'
+        ],
+        'canDelete' => $canDelete,
+        'canManageProducts' => $type === 'produits' && $canDelete,
+        'deleted' => self::queryString($request->query->supprime) === '1',
     ]);
-  }
+}
 
   public static function detail($type, $id) {
     $user = $type === 'produits' ? current_user() : require_login();
@@ -223,5 +285,24 @@ class CatalogController {
 
   private static function queryString($value) {
     return is_string($value) || is_numeric($value) ? trim((string)$value) : '';
+  }
+
+  private static function validDate($value) {
+    if ($value === '') {
+      return '';
+    }
+
+    $date = DateTime::createFromFormat('!Y-m-d', $value);
+    $errors = DateTime::getLastErrors();
+
+    if (
+      !$date
+      || ($errors !== false && ($errors['warning_count'] > 0 || $errors['error_count'] > 0))
+      || $date->format('Y-m-d') !== $value
+    ) {
+      return '';
+    }
+
+    return $value;
   }
 }

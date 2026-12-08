@@ -177,6 +177,26 @@ class CatalogRepository {
       $parameters[':status'] = $filters['status'];
     }
 
+    if ($type === 'commandes' && !empty($filters['date_from'])) {
+      $conditions[] = 'o.created_at >= :date_from';
+      $parameters[':date_from'] = $filters['date_from'];
+    }
+
+    if ($type === 'commandes' && !empty($filters['date_to'])) {
+      $endDate = DateTime::createFromFormat('!Y-m-d', $filters['date_to']);
+      $dateErrors = DateTime::getLastErrors();
+      if (
+        !$endDate
+        || ($dateErrors !== false && ($dateErrors['warning_count'] > 0 || $dateErrors['error_count'] > 0))
+        || $endDate->format('Y-m-d') !== $filters['date_to']
+      ) {
+        throw new InvalidArgumentException('La date de fin est invalide.');
+      }
+
+      $conditions[] = 'o.created_at < :date_to_exclusive';
+      $parameters[':date_to_exclusive'] = $endDate->modify('+1 day')->format('Y-m-d');
+    }
+
     if ($type === 'clients') {
       $conditions[] = 'c.deleted_at IS NULL';
     } elseif ($type === 'produits') {
