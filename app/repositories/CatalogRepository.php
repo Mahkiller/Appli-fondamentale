@@ -23,9 +23,50 @@ class CatalogRepository {
     return $this->pdo->query('SELECT id, nom FROM categories ORDER BY nom')->fetchAll();
   }
 
+  public function categoryExists($id) {
+    $statement = $this->pdo->prepare('SELECT 1 FROM categories WHERE id = :id');
+    $statement->execute([':id' => (int)$id]);
+    return (bool)$statement->fetchColumn();
+  }
+
+  public function createProduct(array $product) {
+    $statement = $this->pdo->prepare(
+      'INSERT INTO products(category_id, nom, description, prix, stock)
+       VALUES(:category_id, :nom, :description, :prix, :stock)'
+    );
+    $statement->execute([
+      ':category_id' => $product['category_id'],
+      ':nom' => $product['nom'],
+      ':description' => $product['description'],
+      ':prix' => $product['prix'],
+      ':stock' => $product['stock'],
+    ]);
+
+    return (int)$this->pdo->lastInsertId();
+  }
+
+  public function updateProduct($id, array $product) {
+    $statement = $this->pdo->prepare(
+      'UPDATE products
+       SET category_id = :category_id, nom = :nom, description = :description,
+           prix = :prix, stock = :stock
+       WHERE id = :id AND deleted_at IS NULL'
+    );
+    $statement->execute([
+      ':id' => (int)$id,
+      ':category_id' => $product['category_id'],
+      ':nom' => $product['nom'],
+      ':description' => $product['description'],
+      ':prix' => $product['prix'],
+      ':stock' => $product['stock'],
+    ]);
+
+    return $statement->rowCount() > 0 || $this->findProduct($id) !== null;
+  }
+
   public function findProduct($id) {
     $statement = $this->pdo->prepare(
-      'SELECT p.id, p.nom, p.prix, c.nom AS category_name
+      'SELECT p.id, p.category_id, p.nom, p.description, p.prix, p.stock, c.nom AS category_name
        FROM products p JOIN categories c ON c.id = p.category_id
        WHERE p.id = :id AND p.deleted_at IS NULL'
     );
@@ -78,13 +119,14 @@ class CatalogRepository {
       ],
       'produits' => [
         'from' => 'products p JOIN categories c ON c.id = p.category_id',
-        'select' => 'p.id, p.nom, c.nom AS category_name, p.prix',
-        'search' => ['p.nom', 'c.nom'],
-        'sorts' => ['id' => 'p.id', 'nom' => 'p.nom', 'category' => 'category_name', 'prix' => 'p.prix'],
+        'select' => 'p.id, p.nom, p.description, c.nom AS category_name, p.prix, p.stock',
+        'search' => ['p.nom', 'p.description', 'c.nom'],
+        'sorts' => ['id' => 'p.id', 'nom' => 'p.nom', 'category' => 'category_name', 'prix' => 'p.prix', 'stock' => 'p.stock'],
         'columns' => [
           ['key' => 'nom', 'label' => 'Produit'],
           ['key' => 'category_name', 'label' => 'Catégorie'],
           ['key' => 'prix', 'label' => 'Prix'],
+          ['key' => 'stock', 'label' => 'Stock'],
         ],
         'filter' => 'category',
       ],
@@ -256,7 +298,7 @@ class CatalogRepository {
         'related' => 'SELECT id, statut, created_at FROM orders WHERE customer_id = :id ORDER BY id',
       ],
       'produits' => [
-        'record' => 'SELECT p.id, p.nom, p.description, p.prix, c.nom AS category_name
+        'record' => 'SELECT p.id, p.nom, p.description, p.prix, p.stock, c.nom AS category_name
                      FROM products p JOIN categories c ON c.id = p.category_id
                      WHERE p.id = :id AND p.deleted_at IS NULL',
         'related' => 'SELECT ol.order_id, ol.quantite, ol.prix_unitaire

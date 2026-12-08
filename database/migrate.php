@@ -27,6 +27,11 @@ try {
     }
   }
 
+  $productColumns = $db->query('PRAGMA table_info(products)')->fetchAll(PDO::FETCH_COLUMN, 1);
+  if (!in_array('stock', $productColumns, true)) {
+    $db->exec('ALTER TABLE products ADD COLUMN stock INTEGER NOT NULL DEFAULT 0 CHECK (stock >= 0)');
+  }
+
   $db->exec("
     CREATE TABLE IF NOT EXISTS deleted_records (
       id INTEGER PRIMARY KEY AUTOINCREMENT,

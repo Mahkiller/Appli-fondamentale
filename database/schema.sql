@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS products (
   nom TEXT NOT NULL,
   description TEXT NOT NULL DEFAULT '',
   prix INTEGER NOT NULL CHECK (prix >= 0), -- en ariary
+  stock INTEGER NOT NULL DEFAULT 0 CHECK (stock >= 0),
   deleted_at TEXT
 );
 CREATE TABLE IF NOT EXISTS orders (

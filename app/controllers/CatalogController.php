@@ -48,6 +48,7 @@ class CatalogController {
       'categories' => $type === 'produits' ? $repository->categories() : [],
       'statuses' => ['en_cours' => 'En cours', 'payee' => 'Payée', 'annulee' => 'Annulée'],
       'canDelete' => $canDelete,
+      'canManageProducts' => $type === 'produits' && $canDelete,
       'deleted' => self::queryString($request->query->supprime) === '1',
     ]);
   }
@@ -82,6 +83,109 @@ class CatalogController {
       'type' => $type,
       'detail' => $detail,
       'items' => $items,
+      'canManageProducts' => $type === 'produits' && $user
+        && in_array($user['role'], ['gestionnaire', 'administrateur'], true),
+      'saved' => self::queryString(Flight::request()->query->enregistre) === '1',
+    ]);
+  }
+
+  public static function newProduct() {
+    $user = require_login(['gestionnaire', 'administrateur']);
+    self::renderProductForm($user, [
+      'category_id' => '',
+      'nom' => '',
+      'description' => '',
+      'prix' => '',
+      'stock' => '0',
+    ], [], null);
+  }
+
+  public static function editProduct($id) {
+    $user = require_login(['gestionnaire', 'administrateur']);
+    $product = (new CatalogRepository(Flight::db()))->findProduct($id);
+    if (!$product) {
+      Flight::response()->status(404);
+      Flight::render('errors/404', ['user' => $user]);
+      return;
+    }
+
+    self::renderProductForm($user, $product, [], (int)$product['id']);
+  }
+
+  public static function saveProduct($id = null) {
+    $user = require_login(['gestionnaire', 'administrateur']);
+    csrf_check();
+
+    $request = Flight::request();
+    $values = [
+      'category_id' => self::queryString($request->data->category_id),
+      'nom' => trim(self::queryString($request->data->nom)),
+      'description' => trim(self::queryString($request->data->description)),
+      'prix' => self::queryString($request->data->prix),
+      'stock' => self::queryString($request->data->stock),
+    ];
+    $errors = [];
+    $categoryId = filter_var($values['category_id'], FILTER_VALIDATE_INT);
+    $price = filter_var($values['prix'], FILTER_VALIDATE_INT);
+    $stock = filter_var($values['stock'], FILTER_VALIDATE_INT);
+
+    if ($values['nom'] === '' || mb_strlen($values['nom']) > 120) {
+      $errors['nom'] = 'Le nom est obligatoire et ne doit pas dépasser 120 caractères.';
+    }
+    if (mb_strlen($values['description']) > 2000) {
+      $errors['description'] = 'La description ne doit pas dépasser 2 000 caractères.';
+    }
+    if ($price === false || $price < 0) {
+      $errors['prix'] = 'Le prix doit être un nombre entier positif ou nul.';
+    }
+    if ($stock === false || $stock < 0) {
+      $errors['stock'] = 'Le stock doit être un nombre entier positif ou nul.';
+    }
+
+    $repository = new CatalogRepository(Flight::db());
+    if ($categoryId === false || $categoryId < 1 || !$repository->categoryExists($categoryId)) {
+      $errors['category_id'] = 'Choisissez une catégorie valide.';
+    }
+
+    $productId = $id === null ? null : filter_var($id, FILTER_VALIDATE_INT);
+    if ($id !== null && (!$productId || $productId < 1 || !$repository->findProduct($productId))) {
+      Flight::response()->status(404);
+      Flight::render('errors/404', ['user' => $user]);
+      return;
+    }
+
+    if ($errors) {
+      Flight::response()->status(422);
+      self::renderProductForm($user, $values, $errors, $productId ?: null);
+      return;
+    }
+
+    $product = [
+      'category_id' => $categoryId,
+      'nom' => $values['nom'],
+      'description' => $values['description'],
+      'prix' => $price,
+      'stock' => $stock,
+    ];
+    if ($productId === null) {
+      $productId = $repository->createProduct($product);
+    } elseif (!$repository->updateProduct($productId, $product)) {
+      Flight::response()->status(404);
+      Flight::render('errors/404', ['user' => $user]);
+      return;
+    }
+
+    Flight::redirect('/produits/' . $productId . '?enregistre=1');
+  }
+
+  private static function renderProductForm($user, array $values, array $errors, $id) {
+    Flight::render('products/form', [
+      'user' => $user,
+      'activePath' => '/produits',
+      'values' => $values,
+      'errors' => $errors,
+      'productId' => $id,
+      'categories' => (new CatalogRepository(Flight::db()))->categories(),
     ]);
   }
 

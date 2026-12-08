@@ -3,18 +3,18 @@ INSERT INTO categories(nom) VALUES
   ('Boissons'),
   ('Desserts');
 
-INSERT INTO products(category_id, nom, description, prix) VALUES
-  (1, 'Vary sy henakisoa', 'Porc mijoté aux épices, servi avec du riz blanc.', 6000),
-  (1, 'Romazava', 'Bouillon traditionnel de zébu aux brèdes mafana, accompagné de riz.', 7000),
-  (1, 'Ravitoto sy henakisoa', 'Feuilles de manioc pilées et porc mijotés au lait de coco.', 7500),
-  (1, 'Mi sao', 'Nouilles sautées aux légumes et au poulet.', 5000),
-  (1, 'Akoho sy sakamalao', 'Poulet tendre au gingembre, servi avec du riz.', 6500),
-  (1, 'Hen’omby ritra', 'Bœuf mijoté lentement avec des oignons et des épices.', 8000),
-  (3, 'Mofo gasy', 'Petits gâteaux de riz moelleux, préparés à la poêle.', 1500),
-  (3, 'Koba', 'Gâteau traditionnel de riz, cacahuètes et banane enveloppé dans une feuille.', 2000),
-  (2, 'Ranovola', 'Boisson chaude traditionnelle à base de riz grillé.', 500),
-  (2, 'Ranon’ampango', 'Infusion rafraîchissante préparée à partir du riz grillé au fond de la marmite.', 1000),
-  (2, 'Jus de fruits frais', 'Jus du jour pressé à partir de fruits de saison.', 2500);
+INSERT INTO products(category_id, nom, description, prix, stock) VALUES
+  (1, 'Vary sy henakisoa', 'Porc mijoté aux épices, servi avec du riz blanc.', 6000, 20),
+  (1, 'Romazava', 'Bouillon traditionnel de zébu aux brèdes mafana, accompagné de riz.', 7000, 15),
+  (1, 'Ravitoto sy henakisoa', 'Feuilles de manioc pilées et porc mijotés au lait de coco.', 7500, 12),
+  (1, 'Mi sao', 'Nouilles sautées aux légumes et au poulet.', 5000, 18),
+  (1, 'Akoho sy sakamalao', 'Poulet tendre au gingembre, servi avec du riz.', 6500, 10),
+  (1, 'Hen’omby ritra', 'Bœuf mijoté lentement avec des oignons et des épices.', 8000, 8),
+  (3, 'Mofo gasy', 'Petits gâteaux de riz moelleux, préparés à la poêle.', 1500, 30),
+  (3, 'Koba', 'Gâteau traditionnel de riz, cacahuètes et banane enveloppé dans une feuille.', 2000, 14),
+  (2, 'Ranovola', 'Boisson chaude traditionnelle à base de riz grillé.', 500, 40),
+  (2, 'Ranon’ampango', 'Infusion rafraîchissante préparée à partir du riz grillé au fond de la marmite.', 1000, 25),
+  (2, 'Jus de fruits frais', 'Jus du jour pressé à partir de fruits de saison.', 2500, 16);
 
 INSERT INTO customers(nom, telephone, adresse) VALUES
   ('Client comptoir', NULL, NULL),

@@ -14,6 +14,9 @@
     <h1 class="h2 mb-1"><?= e($title) ?></h1>
     <p class="text-muted mb-0"><?= e($description) ?></p>
   </div>
+  <?php if ($type === 'produits' && !empty($canManageProducts)): ?>
+    <p><a class="btn btn-primary" href="/produits/nouveau">Ajouter un produit</a></p>
+  <?php endif; ?>
   <?php if (!empty($deleted)): ?>
     <div class="alert alert-success" role="status">
       L’élément a été archivé. Ses données et ses éléments liés restent conservés.
@@ -77,6 +80,7 @@
               $sortKeys = [
                 'nom' => 'nom', 'telephone' => 'telephone', 'adresse' => 'adresse',
                 'category_name' => 'category', 'prix' => 'prix', 'id' => 'id',
+                'stock' => 'stock',
                 'customer_name' => 'client', 'statut' => 'statut',
                 'created_at' => 'date', 'montant_total' => 'montant',
               ];
@@ -100,12 +104,13 @@
               </a>
             </th>
           <?php endforeach; ?>
-          <?php if (!empty($canDelete)): ?><th scope="col">Actions</th><?php endif; ?>
+          <?php if (!empty($canManageProducts)): ?><th scope="col">Modification</th><?php endif; ?>
+          <?php if (!empty($canDelete)): ?><th scope="col">Suppression</th><?php endif; ?>
         </tr>
       </thead>
       <tbody>
         <?php if (!$result['rows']): ?>
-          <tr><td class="text-center text-muted py-4" colspan="<?= count($result['columns']) + (!empty($canDelete) ? 1 : 0) ?>">Aucun résultat pour ces critères.</td></tr>
+          <tr><td class="text-center text-muted py-4" colspan="<?= count($result['columns']) + (!empty($canManageProducts) ? 1 : 0) + (!empty($canDelete) ? 1 : 0) ?>">Aucun résultat pour ces critères.</td></tr>
         <?php else: ?>
           <?php foreach ($result['rows'] as $row): ?>
             <?php $detailUrl = $type === 'produits' ? '/produits/' . $row['id'] : ($type === 'commandes' ? '/commandes/' . $row['id'] : ''); ?>
@@ -122,6 +127,8 @@
                     <?= e($statusLabels[$value] ?? $value) ?>
                   <?php elseif ($column['key'] === 'prix' || $column['key'] === 'montant_total'): ?>
                     <?= e(number_format((float)$value, 0, ',', ' ')) ?> Ar
+                  <?php elseif ($column['key'] === 'stock'): ?>
+                    <?= e($value) ?>
                   <?php elseif ($column['key'] === 'created_at'): ?>
                     <?= e(date('d/m/Y H:i', strtotime($value))) ?>
                   <?php else: ?>
@@ -129,6 +136,9 @@
                   <?php endif; ?>
                 </td>
               <?php endforeach; ?>
+              <?php if ($type === 'produits' && !empty($canManageProducts)): ?>
+                <td><a class="btn btn-outline-primary btn-sm" href="/produits/<?= e($row['id']) ?>/modifier">Modifier</a></td>
+              <?php endif; ?>
               <?php if (!empty($canDelete)): ?>
                 <td>
                   <form method="post" action="/<?= e($type) ?>/<?= e($row['id']) ?>/delete" onsubmit="return confirm('Archiver cet élément ? Les données liées seront conservées.')">

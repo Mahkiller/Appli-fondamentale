@@ -12,14 +12,26 @@
   <p><a class="btn btn-outline-secondary" href="/<?= e($type) ?>">Retour à la liste</a></p>
 
   <?php if ($type === 'produits'): ?>
-    <h1 class="h2 mb-4"><?= e($detail['nom']) ?></h1>
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+      <h1 class="h2 mb-0"><?= e($detail['nom']) ?></h1>
+      <?php if (!empty($canManageProducts)): ?>
+        <a class="btn btn-primary" href="/produits/<?= e($detail['id']) ?>/modifier">Modifier le produit</a>
+      <?php endif; ?>
+    </div>
+    <?php if (!empty($saved)): ?>
+      <div class="alert alert-success" role="status">Le produit a été enregistré.</div>
+    <?php endif; ?>
     <section class="card" aria-label="Détails du produit">
       <div class="card-body">
         <dl class="row mb-0">
           <dt class="col-sm-3">Catégorie</dt>
           <dd class="col-sm-9"><?= e($detail['category_name']) ?></dd>
+          <dt class="col-sm-3">Description</dt>
+          <dd class="col-sm-9"><?= nl2br(e($detail['description'] ?: 'Aucune description.')) ?></dd>
           <dt class="col-sm-3">Prix</dt>
           <dd class="col-sm-9"><?= e(number_format((float)$detail['prix'], 0, ',', ' ')) ?> Ar</dd>
+          <dt class="col-sm-3">Stock</dt>
+          <dd class="col-sm-9"><?= e($detail['stock']) ?></dd>
           <dt class="col-sm-3">Référence</dt>
           <dd class="col-sm-9">#<?= e($detail['id']) ?></dd>
         </dl>
