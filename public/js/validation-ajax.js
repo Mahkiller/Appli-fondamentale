@@ -29,7 +29,10 @@ document.addEventListener("DOMContentLoaded", () => {
       const input = document.querySelector(map[k].input);
       const err = document.querySelector(map[k].err);
       input.classList.remove("is-invalid", "is-valid");
-      if (err) err.textContent = "";
+      if (err) {
+        err.textContent = "";
+        err.classList.remove("d-block");
+      }
     });
     setStatus(null, "");
   }
@@ -47,11 +50,17 @@ document.addEventListener("DOMContentLoaded", () => {
       if (msg) {
         input.classList.add("is-invalid");
         input.classList.remove("is-valid");
-        if (err) err.textContent = msg;
+        if (err) {
+          err.textContent = msg;
+          err.classList.add("d-block");
+        }
       } else {
         input.classList.remove("is-invalid");
         input.classList.add("is-valid");
-        if (err) err.textContent = "";
+        if (err) {
+          err.textContent = "";
+          err.classList.remove("d-block");
+        }
       }
     });
 

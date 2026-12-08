@@ -45,14 +45,32 @@ function cls_invalid($errors, $field){ return ($errors[$field] ?? '') !== '' ? '
 
             <div class="mb-3">
               <label for="password" class="form-label">Mot de passe</label>
-              <input id="password" name="password" type="password" class="form-control <?= cls_invalid($errors,'password') ?>">
-              <div class="invalid-feedback" id="passwordError"><?= e($errors['password'] ?? '') ?></div>
+              <div class="input-group">
+                <input id="password" name="password" type="password" autocomplete="new-password" class="form-control <?= cls_invalid($errors,'password') ?>">
+                <button class="btn btn-outline-secondary" type="button" data-password-toggle aria-controls="password" aria-label="Afficher le mot de passe" aria-pressed="false">
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"></path>
+                    <circle cx="12" cy="12" r="3"></circle>
+                    <path data-eye-slash class="d-none" d="M3 3l18 18"></path>
+                  </svg>
+                </button>
+              </div>
+              <div class="invalid-feedback <?= !empty($errors['password']) ? 'd-block' : '' ?>" id="passwordError"><?= e($errors['password'] ?? '') ?></div>
             </div>
 
             <div class="mb-3">
               <label for="confirm_password" class="form-label">Confirmation</label>
-              <input id="confirm_password" name="confirm_password" type="password" class="form-control <?= cls_invalid($errors,'confirm_password') ?>">
-              <div class="invalid-feedback" id="confirmPasswordError"><?= e($errors['confirm_password'] ?? '') ?></div>
+              <div class="input-group">
+                <input id="confirm_password" name="confirm_password" type="password" autocomplete="new-password" class="form-control <?= cls_invalid($errors,'confirm_password') ?>">
+                <button class="btn btn-outline-secondary" type="button" data-password-toggle aria-controls="confirm_password" aria-label="Afficher le mot de passe" aria-pressed="false">
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"></path>
+                    <circle cx="12" cy="12" r="3"></circle>
+                    <path data-eye-slash class="d-none" d="M3 3l18 18"></path>
+                  </svg>
+                </button>
+              </div>
+              <div class="invalid-feedback <?= !empty($errors['confirm_password']) ? 'd-block' : '' ?>" id="confirmPasswordError"><?= e($errors['confirm_password'] ?? '') ?></div>
             </div>
 
             <div class="mb-3">
@@ -66,6 +84,7 @@ function cls_invalid($errors, $field){ return ($errors[$field] ?? '') !== '' ? '
           </form>
 
           <script src="/js/validation-ajax.js" defer></script>
+          <script src="/js/password-toggle.js" defer></script>
         </div>
       </div>
     </div>
