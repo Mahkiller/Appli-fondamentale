@@ -49,4 +49,51 @@ class Validator {
 
     return ['ok' => $ok, 'errors' => $errors, 'values' => $values];
   }
+
+  public static function validateProfile(array $input, UserRepository $repo, $userId) {
+    $values = [
+      'nom' => trim((string)($input['nom'] ?? '')),
+      'prenom' => trim((string)($input['prenom'] ?? '')),
+      'email' => trim((string)($input['email'] ?? '')),
+    ];
+    $errors = ['nom' => '', 'prenom' => '', 'email' => ''];
+
+    if (mb_strlen($values['nom']) < 2) {
+      $errors['nom'] = 'Le nom doit contenir au moins 2 caractères.';
+    }
+    if (mb_strlen($values['prenom']) < 2) {
+      $errors['prenom'] = 'Le prénom doit contenir au moins 2 caractères.';
+    }
+    if ($values['email'] === '') {
+      $errors['email'] = "L'e-mail est obligatoire.";
+    } elseif (!filter_var($values['email'], FILTER_VALIDATE_EMAIL)) {
+      $errors['email'] = "L'e-mail n'est pas valide.";
+    } elseif ($repo->emailExists($values['email'], $userId)) {
+      $errors['email'] = 'Cet e-mail est déjà utilisé.';
+    }
+
+    $ok = !array_filter($errors);
+    return ['ok' => $ok, 'errors' => $errors, 'values' => $values];
+  }
+
+  public static function validatePasswordChange(array $input) {
+    $newPassword = (string)($input['new_password'] ?? '');
+    $confirmation = (string)($input['confirm_password'] ?? '');
+    $errors = [
+      'current_password' => '',
+      'new_password' => '',
+      'confirm_password' => '',
+    ];
+
+    if (strlen($newPassword) < 8) {
+      $errors['new_password'] = 'Le nouveau mot de passe doit contenir au moins 8 caractères.';
+    }
+    if ($confirmation === '') {
+      $errors['confirm_password'] = 'Veuillez confirmer le nouveau mot de passe.';
+    } elseif ($newPassword !== $confirmation) {
+      $errors['confirm_password'] = 'Les mots de passe ne correspondent pas.';
+    }
+
+    return ['ok' => !array_filter($errors), 'errors' => $errors];
+  }
 }

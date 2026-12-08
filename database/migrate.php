@@ -73,6 +73,25 @@ try {
   ");
   $db->exec('CREATE INDEX IF NOT EXISTS idx_deleted_records_deleted_at ON deleted_records(deleted_at)');
   $db->exec('CREATE INDEX IF NOT EXISTS idx_orders_status_created_at ON orders(statut, created_at)');
+
+  $demoUsers = [
+    ['email' => 'admin@gargote.mg', 'old' => 'Admin', 'prenom' => 'Andry', 'role' => 'administrateur'],
+    ['email' => 'gestion@gargote.mg', 'old' => 'Gestion', 'prenom' => 'Lova', 'role' => 'gestionnaire'],
+    ['email' => 'caisse@gargote.mg', 'old' => 'Caisse', 'prenom' => 'Mialy', 'role' => 'utilisateur'],
+  ];
+  $updateDemoUser = $db->prepare(
+    'UPDATE users SET prenom = :prenom
+     WHERE email = :email AND prenom = :old AND role = :role'
+  );
+  foreach ($demoUsers as $user) {
+    $updateDemoUser->execute([
+      ':prenom' => $user['prenom'],
+      ':email' => $user['email'],
+      ':old' => $user['old'],
+      ':role' => $user['role'],
+    ]);
+  }
+
   $db->commit();
 } catch (Throwable $error) {
   if ($db->inTransaction()) {

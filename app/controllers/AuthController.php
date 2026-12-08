@@ -95,6 +95,121 @@ class AuthController {
     Flight::render('admin/users', ['admin' => $admin, 'users' => $repo->findAllWithRole()]);
   }
 
+  public static function showProfile() {
+    $user = require_login();
+    self::renderProfile($user, [
+      'nom' => $user['nom'],
+      'prenom' => $user['prenom'],
+      'email' => $user['email'],
+    ], ['nom' => '', 'prenom' => '', 'email' => ''],
+      Flight::request()->query->enregistre === '1',
+      [],
+      Flight::request()->query->motdepasse === '1');
+  }
+
+  public static function saveProfile() {
+    $user = require_login();
+    csrf_check();
+
+    $request = Flight::request();
+    if (isset($request->data->role)) {
+      Flight::halt(400, 'Le rôle ne peut pas être modifié depuis le profil.');
+      return;
+    }
+
+    $input = [
+      'nom' => $request->data->nom,
+      'prenom' => $request->data->prenom,
+      'email' => $request->data->email,
+    ];
+    $repository = new UserRepository(Flight::db());
+    $result = Validator::validateProfile($input, $repository, $user['id']);
+
+    if (!$result['ok']) {
+      Flight::response()->status(422);
+      self::renderProfile($user, $result['values'], $result['errors']);
+      return;
+    }
+
+    try {
+      $repository->updateProfile($user['id'], $result['values']);
+    } catch (PDOException $error) {
+      if ($error->getCode() !== '23000') {
+        throw $error;
+      }
+
+      $result['errors']['email'] = 'Cet e-mail est déjà utilisé.';
+      Flight::response()->status(422);
+      self::renderProfile($user, $result['values'], $result['errors']);
+      return;
+    }
+
+    Flight::redirect('/profil?enregistre=1');
+  }
+
+  public static function changePassword() {
+    $user = require_login();
+    csrf_check();
+
+    $request = Flight::request();
+    $input = [
+      'current_password' => (string)$request->data->current_password,
+      'new_password' => (string)$request->data->new_password,
+      'confirm_password' => (string)$request->data->confirm_password,
+    ];
+    $repository = new UserRepository(Flight::db());
+    $result = Validator::validatePasswordChange($input);
+    $currentHash = $repository->findPasswordHash($user['id']);
+
+    if (!$currentHash || !password_verify($input['current_password'], $currentHash)) {
+      $result['errors']['current_password'] = 'Le mot de passe actuel est incorrect.';
+      $result['ok'] = false;
+    }
+
+    if (!$result['ok']) {
+      Flight::response()->status(422);
+      self::renderProfile($user, [
+        'nom' => $user['nom'],
+        'prenom' => $user['prenom'],
+        'email' => $user['email'],
+      ], ['nom' => '', 'prenom' => '', 'email' => ''], false, $result['errors']);
+      return;
+    }
+
+    $passwordHash = password_hash($input['new_password'], PASSWORD_DEFAULT);
+    if (!is_string($passwordHash)) {
+      throw new RuntimeException('Impossible de chiffrer le nouveau mot de passe.');
+    }
+    $repository->updatePasswordHash($user['id'], $passwordHash);
+    session_regenerate_id(true);
+    Flight::redirect('/profil?motdepasse=1');
+  }
+
+  private static function renderProfile(
+    $user,
+    array $values,
+    array $errors,
+    $success = false,
+    array $passwordErrors = [],
+    $passwordChanged = false
+  ) {
+    $passwordErrors = array_merge([
+      'current_password' => '',
+      'new_password' => '',
+      'confirm_password' => '',
+    ], $passwordErrors);
+
+    Flight::render('auth/profile', [
+      'user' => $user,
+      'activePath' => '/profil',
+      'values' => $values,
+      'errors' => $errors,
+      'success' => $success,
+      'passwordErrors' => $passwordErrors,
+      'passwordChanged' => $passwordChanged,
+    ]);
+  }
+
   public static function updateUserRole() {
     csrf_check();
     $admin = require_login(['administrateur']);

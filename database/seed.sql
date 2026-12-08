@@ -1,3 +1,8 @@
+INSERT INTO users(nom, prenom, email, password_hash, telephone, role) VALUES
+  ('Rakoto', 'Andry', 'admin@gargote.mg', '$2y$10$.yNnwmHxhyCPaWmBEr3CgOY71byZR0hRp1ywZUBTrGvBMJg0xdkuS', '0340000000', 'administrateur'),
+  ('Rabe', 'Lova', 'gestion@gargote.mg', '$2y$10$.yNnwmHxhyCPaWmBEr3CgOY71byZR0hRp1ywZUBTrGvBMJg0xdkuS', '0340000000', 'gestionnaire'),
+  ('Randria', 'Mialy', 'caisse@gargote.mg', '$2y$10$.yNnwmHxhyCPaWmBEr3CgOY71byZR0hRp1ywZUBTrGvBMJg0xdkuS', '0340000000', 'utilisateur');
+
 INSERT INTO categories(nom) VALUES
   ('Plats'),
   ('Boissons'),
