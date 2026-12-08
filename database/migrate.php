@@ -18,6 +18,7 @@ foreach (['users', 'customers', 'products', 'orders'] as $requiredTable) {
   }
 }
 
+$db->exec('PRAGMA foreign_keys = OFF');
 $db->beginTransaction();
 try {
   foreach (['customers', 'products', 'orders'] as $table) {
@@ -30,6 +31,34 @@ try {
   $productColumns = $db->query('PRAGMA table_info(products)')->fetchAll(PDO::FETCH_COLUMN, 1);
   if (!in_array('stock', $productColumns, true)) {
     $db->exec('ALTER TABLE products ADD COLUMN stock INTEGER NOT NULL DEFAULT 0 CHECK (stock >= 0)');
+  }
+
+  $ordersSql = $db->query("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'orders'")->fetchColumn();
+  if (strpos($ordersSql, "'en_cours'") !== false || strpos($ordersSql, "'payee'") !== false || strpos($ordersSql, "'annulee'") !== false) {
+    $db->exec("
+      CREATE TABLE orders_new (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE RESTRICT,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+        statut TEXT NOT NULL DEFAULT 'draft' CHECK (statut IN ('draft','validated','delivered','cancelled')),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        deleted_at TEXT
+      )
+    ");
+    $db->exec("
+      INSERT INTO orders_new(id, customer_id, user_id, statut, created_at, deleted_at)
+      SELECT id, customer_id, user_id,
+             CASE statut
+               WHEN 'en_cours' THEN 'validated'
+               WHEN 'payee' THEN 'validated'
+               WHEN 'annulee' THEN 'cancelled'
+               ELSE statut
+             END,
+             created_at, deleted_at
+      FROM orders
+    ");
+    $db->exec('DROP TABLE orders');
+    $db->exec('ALTER TABLE orders_new RENAME TO orders');
   }
 
   $db->exec("
@@ -48,9 +77,11 @@ try {
   if ($db->inTransaction()) {
     $db->rollBack();
   }
+  $db->exec('PRAGMA foreign_keys = ON');
   throw $error;
 }
 
+$db->exec('PRAGMA foreign_keys = ON');
 $foreignKeyErrors = $db->query('PRAGMA foreign_key_check')->fetchAll();
 if ($foreignKeyErrors) {
   fwrite(STDERR, 'La migration a révélé des références invalides. Vérifiez la base avant de continuer.' . PHP_EOL);

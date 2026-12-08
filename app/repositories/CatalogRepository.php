@@ -121,6 +121,24 @@ class CatalogRepository {
     )->fetchAll();
   }
 
+  public function addStock($productId, $quantity) {
+    if ($productId < 1 || $quantity < 1 || $quantity > PHP_INT_MAX) {
+      throw new InvalidArgumentException('La quantité à ajouter doit être un entier positif.');
+    }
+
+    $statement = $this->pdo->prepare(
+      'UPDATE products
+       SET stock = stock + :quantity
+       WHERE id = :id AND deleted_at IS NULL AND stock <= :max_stock'
+    );
+    $statement->bindValue(':quantity', (int)$quantity, PDO::PARAM_INT);
+    $statement->bindValue(':id', (int)$productId, PDO::PARAM_INT);
+    $statement->bindValue(':max_stock', PHP_INT_MAX - (int)$quantity, PDO::PARAM_INT);
+    $statement->execute();
+
+    return $statement->rowCount() === 1;
+  }
+
   public function createOrder($customerId, $userId, array $lines) {
     $quantities = [];
     foreach ($lines as $line) {
@@ -151,7 +169,7 @@ class CatalogRepository {
 
       $order = $this->pdo->prepare(
         "INSERT INTO orders(customer_id, user_id, statut)
-         VALUES(:customer_id, :user_id, 'en_cours')"
+         VALUES(:customer_id, :user_id, 'draft')"
       );
       $order->execute([
         ':customer_id' => (int)$customerId,
@@ -160,13 +178,9 @@ class CatalogRepository {
       $orderId = (int)$this->pdo->lastInsertId();
 
       $productQuery = $this->pdo->prepare(
-        'SELECT nom, prix, stock
+        'SELECT nom, prix
          FROM products
          WHERE id = :id AND deleted_at IS NULL'
-      );
-      $stockUpdate = $this->pdo->prepare(
-        'UPDATE products SET stock = stock - :quantity
-         WHERE id = :id AND deleted_at IS NULL AND stock >= :quantity'
       );
       $lineInsert = $this->pdo->prepare(
         'INSERT INTO order_lines(order_id, product_id, quantite, prix_unitaire)
@@ -178,16 +192,6 @@ class CatalogRepository {
         $product = $productQuery->fetch();
         if (!$product) {
           throw new DomainException('Un des produits choisis n’est plus disponible.');
-        }
-        if ((int)$product['stock'] < $quantity) {
-          throw new DomainException(
-            'Stock insuffisant pour « ' . $product['nom'] . ' » (disponible : ' . (int)$product['stock'] . ').'
-          );
-        }
-
-        $stockUpdate->execute([':id' => $productId, ':quantity' => $quantity]);
-        if ($stockUpdate->rowCount() !== 1) {
-          throw new DomainException('Le stock a changé. Vérifiez les quantités et réessayez.');
         }
         $lineInsert->execute([
           ':order_id' => $orderId,
@@ -204,6 +208,119 @@ class CatalogRepository {
         $this->pdo->rollBack();
       }
       throw $error;
+    }
+  }
+
+  public function changeOrderStatus($orderId, $newStatus) {
+    $transitions = [
+      'draft' => ['validated', 'cancelled'],
+      'validated' => ['delivered', 'cancelled'],
+      'delivered' => [],
+      'cancelled' => [],
+    ];
+    if (!isset($transitions[$newStatus])) {
+      throw new InvalidArgumentException('Statut de commande invalide.');
+    }
+
+    $this->pdo->beginTransaction();
+    try {
+      $orderQuery = $this->pdo->prepare(
+        'SELECT statut FROM orders WHERE id = :id AND deleted_at IS NULL'
+      );
+      $orderQuery->execute([':id' => (int)$orderId]);
+      $currentStatus = $orderQuery->fetchColumn();
+      if ($currentStatus === false) {
+        $this->pdo->rollBack();
+        return false;
+      }
+
+      if (!in_array($newStatus, $transitions[$currentStatus] ?? [], true)) {
+        throw new DomainException('Ce changement de statut n’est pas autorisé.');
+      }
+
+      if ($currentStatus === 'draft' && $newStatus === 'validated') {
+        $this->adjustOrderStock($orderId, false);
+      } elseif ($currentStatus === 'validated' && $newStatus === 'cancelled') {
+        $this->adjustOrderStock($orderId, true);
+      }
+
+      $update = $this->pdo->prepare(
+        'UPDATE orders SET statut = :status
+         WHERE id = :id AND statut = :current_status AND deleted_at IS NULL'
+      );
+      $update->execute([
+        ':status' => $newStatus,
+        ':id' => (int)$orderId,
+        ':current_status' => $currentStatus,
+      ]);
+      if ($update->rowCount() !== 1) {
+        throw new DomainException('Le statut de cette commande a changé. Rechargez la page.');
+      }
+
+      $this->pdo->commit();
+      return true;
+    } catch (Throwable $error) {
+      if ($this->pdo->inTransaction()) {
+        $this->pdo->rollBack();
+      }
+      throw $error;
+    }
+  }
+
+  private function adjustOrderStock($orderId, $restore) {
+    $statement = $this->pdo->prepare(
+      'SELECT ol.product_id, SUM(ol.quantite) AS quantite, p.nom, p.deleted_at
+       FROM order_lines ol
+       JOIN products p ON p.id = ol.product_id
+       WHERE ol.order_id = :order_id
+       GROUP BY ol.product_id, p.nom, p.deleted_at'
+    );
+    $statement->execute([':order_id' => (int)$orderId]);
+    $lines = $statement->fetchAll();
+    if (!$lines) {
+      throw new DomainException('Une commande sans article ne peut pas changer de statut.');
+    }
+
+    $decrement = $this->pdo->prepare(
+      'UPDATE products SET stock = stock - :quantity
+       WHERE id = :id AND deleted_at IS NULL AND stock >= :quantity'
+    );
+    $increment = $this->pdo->prepare(
+      'UPDATE products SET stock = stock + :quantity
+       WHERE id = :id AND stock <= :max_stock'
+    );
+
+    foreach ($lines as $line) {
+      $quantity = filter_var($line['quantite'], FILTER_VALIDATE_INT);
+      if ($quantity === false || $quantity < 1) {
+        throw new RuntimeException('La quantité enregistrée dans une commande est invalide.');
+      }
+
+      if ($restore) {
+        $increment->bindValue(':quantity', $quantity, PDO::PARAM_INT);
+        $increment->bindValue(':id', (int)$line['product_id'], PDO::PARAM_INT);
+        $increment->bindValue(':max_stock', PHP_INT_MAX - $quantity, PDO::PARAM_INT);
+        $increment->execute();
+        if ($increment->rowCount() !== 1) {
+          throw new RuntimeException('Impossible de restituer le stock de « ' . $line['nom'] . ' » sans dépasser sa limite.');
+        }
+      } else {
+        if ($line['deleted_at'] !== null) {
+          throw new DomainException('Le produit « ' . $line['nom'] . ' » a été archivé et ne peut pas être validé.');
+        }
+        $decrement->execute([
+          ':id' => (int)$line['product_id'],
+          ':quantity' => $quantity,
+        ]);
+        if ($decrement->rowCount() !== 1) {
+          $stockQuery = $this->pdo->prepare('SELECT stock FROM products WHERE id = :id');
+          $stockQuery->execute([':id' => (int)$line['product_id']]);
+          $stock = $stockQuery->fetchColumn();
+          throw new DomainException(
+            'Stock insuffisant pour « ' . $line['nom'] . ' » (disponible : ' . (int)$stock . ').'
+          );
+        }
+      }
     }
   }
 
@@ -237,7 +354,7 @@ class CatalogRepository {
       'commandes' => [
         'from' => 'orders o JOIN customers c ON c.id = o.customer_id JOIN users u ON u.id = o.user_id LEFT JOIN order_lines ol ON ol.order_id = o.id',
         'select' => "o.id, c.nom AS customer_name, o.statut, o.created_at, COALESCE(SUM(ol.quantite * ol.prix_unitaire), 0) AS montant_total",
-        'search' => ['CAST(o.id AS TEXT)', 'c.nom', "CASE o.statut WHEN 'en_cours' THEN 'En cours' WHEN 'payee' THEN 'Payée' ELSE 'Annulée' END", "u.prenom || ' ' || u.nom"],
+        'search' => ['CAST(o.id AS TEXT)', 'c.nom', "CASE o.statut WHEN 'draft' THEN 'Brouillon' WHEN 'validated' THEN 'Validée' WHEN 'delivered' THEN 'Livrée' ELSE 'Annulée' END", "u.prenom || ' ' || u.nom"],
         'sorts' => ['id' => 'o.id', 'client' => 'customer_name', 'statut' => 'o.statut', 'date' => 'o.created_at', 'montant' => 'montant_total'],
         'columns' => [
           ['key' => 'id', 'label' => 'N°'],

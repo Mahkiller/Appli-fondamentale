@@ -18,8 +18,8 @@
   <?php if (!$customers): ?>
     <div class="alert alert-warning" role="status">Aucun client actif n’est disponible pour une commande.</div>
   <?php endif; ?>
-  <?php if (!$products || !array_filter($products, function ($product) { return (int)$product['stock'] > 0; })): ?>
-    <div class="alert alert-warning" role="status">Aucun produit n’a actuellement de stock disponible.</div>
+  <?php if (!$products): ?>
+    <div class="alert alert-warning" role="status">Aucun produit actif n’est disponible pour une commande.</div>
   <?php endif; ?>
 
   <form method="post" action="/commandes/nouveau" class="card card-body" id="order-form">
@@ -50,7 +50,7 @@
             <select id="product-<?= e($index) ?>" name="lines[<?= e($index) ?>][product_id]" required class="form-select <?= isset($errors['lines'][$index]['product_id']) ? 'is-invalid' : '' ?>">
               <option value="">Choisir un produit</option>
               <?php foreach ($products as $product): ?>
-                <option value="<?= e($product['id']) ?>" data-price="<?= e($product['prix']) ?>" <?= (int)$product['stock'] < 1 ? 'disabled' : '' ?> <?= (string)$line['product_id'] === (string)$product['id'] ? 'selected' : '' ?>>
+                <option value="<?= e($product['id']) ?>" data-price="<?= e($product['prix']) ?>" <?= (string)$line['product_id'] === (string)$product['id'] ? 'selected' : '' ?>>
                   <?= e($product['nom']) ?> — <?= e(number_format((float)$product['prix'], 0, ',', ' ')) ?> Ar (stock : <?= e($product['stock']) ?>)
                 </option>
               <?php endforeach; ?>
@@ -68,11 +68,11 @@
         </div>
       <?php endforeach; ?>
     </div>
-    <p class="text-muted mb-4">Le total est calculé avec les prix actuels. Le stock sera vérifié à l’enregistrement.</p>
+    <p class="text-muted mb-4">Le total est calculé avec les prix actuels. La commande restera en brouillon ; le stock sera vérifié lors de sa validation.</p>
     <p class="h5 text-end">Total estimé : <span id="order-total">0</span> Ar</p>
 
     <div class="d-flex gap-2">
-      <button class="btn btn-primary" type="submit" <?= !$customers || !$products || !array_filter($products, function ($product) { return (int)$product['stock'] > 0; }) ? 'disabled' : '' ?>>Créer la commande</button>
+      <button class="btn btn-primary" type="submit" <?= !$customers || !$products ? 'disabled' : '' ?>>Créer le brouillon</button>
       <a class="btn btn-outline-secondary" href="/commandes">Annuler</a>
     </div>
   </form>
@@ -84,7 +84,7 @@
         <select id="product-__INDEX__" name="lines[__INDEX__][product_id]" required class="form-select">
           <option value="">Choisir un produit</option>
           <?php foreach ($products as $product): ?>
-            <option value="<?= e($product['id']) ?>" data-price="<?= e($product['prix']) ?>" <?= (int)$product['stock'] < 1 ? 'disabled' : '' ?>>
+            <option value="<?= e($product['id']) ?>" data-price="<?= e($product['prix']) ?>">
               <?= e($product['nom']) ?> — <?= e(number_format((float)$product['prix'], 0, ',', ' ')) ?> Ar (stock : <?= e($product['stock']) ?>)
             </option>
           <?php endforeach; ?>

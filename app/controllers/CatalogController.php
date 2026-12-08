@@ -21,7 +21,7 @@ class CatalogController {
     $category = filter_var($request->query->category, FILTER_VALIDATE_INT);
     $category = $category !== false && $category > 0 ? (string)$category : '';
     $status = self::queryString($request->query->status);
-    if (!in_array($status, ['', 'en_cours', 'payee', 'annulee'], true)) $status = '';
+    if (!in_array($status, ['', 'draft', 'validated', 'delivered', 'cancelled'], true)) $status = '';
 
     $filters = [
       'search' => $search,
@@ -46,7 +46,7 @@ class CatalogController {
       'page' => $page,
       'perPage' => $perPage,
       'categories' => $type === 'produits' ? $repository->categories() : [],
-      'statuses' => ['en_cours' => 'En cours', 'payee' => 'Payée', 'annulee' => 'Annulée'],
+      'statuses' => ['draft' => 'Brouillon', 'validated' => 'Validée', 'delivered' => 'Livrée', 'cancelled' => 'Annulée'],
       'canDelete' => $canDelete,
       'canManageProducts' => $type === 'produits' && $canDelete,
       'deleted' => self::queryString($request->query->supprime) === '1',
@@ -87,6 +87,11 @@ class CatalogController {
         && in_array($user['role'], ['gestionnaire', 'administrateur'], true),
       'saved' => self::queryString(Flight::request()->query->enregistre) === '1',
       'created' => self::queryString(Flight::request()->query->cree) === '1',
+      'statusChanged' => self::queryString(Flight::request()->query->statut) === 'modifie',
+      'statusError' => $type === 'commandes' ? self::takeOrderStatusError() : '',
+      'isAdministrator' => $user && $user['role'] === 'administrateur',
+      'canManageOrderStatus' => $type === 'commandes' && $user
+        && in_array($user['role'], ['gestionnaire', 'administrateur'], true),
     ]);
   }
 
@@ -185,6 +190,49 @@ class CatalogController {
 
     Flight::response()->status(422);
     self::renderOrderForm($user, $values, $errors);
+  }
+
+  public static function changeOrderStatus($id) {
+    $user = require_login(['gestionnaire', 'administrateur']);
+    csrf_check();
+
+    $orderId = filter_var($id, FILTER_VALIDATE_INT);
+    if (!$orderId || $orderId < 1) {
+      Flight::response()->status(404);
+      Flight::render('errors/404', ['user' => $user]);
+      return;
+    }
+
+    $status = self::queryString(Flight::request()->data->statut);
+    if (!in_array($status, ['validated', 'delivered', 'cancelled'], true)) {
+      Flight::halt(400, 'Statut de commande invalide.');
+      return;
+    }
+    if ($status === 'validated' && $user['role'] !== 'administrateur') {
+      Flight::halt(403, 'Seul un administrateur peut valider une commande.');
+      return;
+    }
+
+    $repository = new CatalogRepository(Flight::db());
+    try {
+      if (!$repository->changeOrderStatus($orderId, $status)) {
+        Flight::response()->status(404);
+        Flight::render('errors/404', ['user' => $user]);
+        return;
+      }
+    } catch (DomainException $error) {
+      $_SESSION['order_status_error'] = $error->getMessage();
+      Flight::redirect('/commandes/' . $orderId);
+      return;
+    }
+
+    Flight::redirect('/commandes/' . $orderId . '?statut=modifie');
+  }
+
+  private static function takeOrderStatusError() {
+    $error = $_SESSION['order_status_error'] ?? '';
+    unset($_SESSION['order_status_error']);
+    return is_string($error) ? $error : '';
   }
 
   private static function renderOrderForm($user, array $values, array $errors) {

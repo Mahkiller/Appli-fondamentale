@@ -36,7 +36,7 @@ CREATE TABLE IF NOT EXISTS orders (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE RESTRICT,
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
-  statut TEXT NOT NULL DEFAULT 'en_cours' CHECK (statut IN ('en_cours','payee','annulee')),
+  statut TEXT NOT NULL DEFAULT 'draft' CHECK (statut IN ('draft','validated','delivered','cancelled')),
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   deleted_at TEXT
 );

@@ -39,11 +39,20 @@
     </section>
   <?php else: ?>
     <?php if (!empty($created)): ?>
-      <div class="alert alert-success" role="status">La commande a été créée et le stock a été mis à jour.</div>
+      <div class="alert alert-success" role="status">La commande a été créée en brouillon. Le stock sera vérifié lors de sa validation.</div>
+    <?php endif; ?>
+    <?php if (!empty($statusChanged)): ?>
+      <div class="alert alert-success" role="status">Le statut de la commande a été mis à jour.</div>
+    <?php endif; ?>
+    <?php if (!empty($statusError)): ?>
+      <div class="alert alert-danger" role="alert"><?= e($statusError) ?></div>
+    <?php endif; ?>
+    <?php if ($detail['statut'] === 'draft' && !empty($canManageOrderStatus) && empty($isAdministrator)): ?>
+      <div class="alert alert-info" role="status">Seul un administrateur peut valider cette commande.</div>
     <?php endif; ?>
     <?php
-      $statusLabels = ['en_cours' => 'En cours', 'payee' => 'Payée', 'annulee' => 'Annulée'];
-      $statusClasses = ['en_cours' => 'bg-warning text-dark', 'payee' => 'bg-success', 'annulee' => 'bg-secondary'];
+      $statusLabels = ['draft' => 'Brouillon', 'validated' => 'Validée', 'delivered' => 'Livrée', 'cancelled' => 'Annulée'];
+      $statusClasses = ['draft' => 'bg-warning text-dark', 'validated' => 'bg-primary', 'delivered' => 'bg-success', 'cancelled' => 'bg-secondary'];
     ?>
     <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
       <div>
@@ -69,6 +78,34 @@
         </dl>
       </div>
     </section>
+
+    <?php if (!empty($canManageOrderStatus)): ?>
+      <?php
+        $statusActions = [
+          'draft' => ['validated' => 'Valider la commande', 'cancelled' => 'Annuler la commande'],
+          'validated' => ['delivered' => 'Marquer comme livrée', 'cancelled' => 'Annuler la commande'],
+        ];
+        if (empty($isAdministrator)) {
+          unset($statusActions['draft']['validated']);
+        }
+      ?>
+      <?php if (!empty($statusActions[$detail['statut']])): ?>
+        <section class="card mb-4" aria-label="Changer le statut de la commande">
+          <div class="card-body">
+            <h2 class="h5">Actions</h2>
+            <div class="d-flex flex-wrap gap-2">
+              <?php foreach ($statusActions[$detail['statut']] as $nextStatus => $actionLabel): ?>
+                <form method="post" action="/commandes/<?= e($detail['id']) ?>/statut" onsubmit="<?= $nextStatus === 'cancelled' ? "return confirm('Annuler cette commande ?" . ($detail['statut'] === 'validated' ? " Le stock sera restitué." : '') . "')" : '' ?>">
+                  <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
+                  <input type="hidden" name="statut" value="<?= e($nextStatus) ?>">
+                  <button class="btn <?= $nextStatus === 'cancelled' ? 'btn-outline-danger' : 'btn-primary' ?>" type="submit"><?= e($actionLabel) ?></button>
+                </form>
+              <?php endforeach; ?>
+            </div>
+          </div>
+        </section>
+      <?php endif; ?>
+    <?php endif; ?>
 
     <h2 class="h5 mb-3">Articles commandés</h2>
     <div class="table-responsive bg-white border rounded">

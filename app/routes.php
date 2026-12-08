@@ -28,6 +28,7 @@ Flight::route('GET /produits/@id:[0-9]+', function ($id) { CatalogController::de
 Flight::route('GET /produits', function () { CatalogController::index('produits'); });
 Flight::route('GET /commandes/nouveau', ['CatalogController', 'newOrder']);
 Flight::route('POST /commandes/nouveau', ['CatalogController', 'saveOrder']);
+Flight::route('POST /commandes/@id:[0-9]+/statut', ['CatalogController', 'changeOrderStatus']);
 Flight::route('POST /commandes/@id:[0-9]+/delete', function ($id) { CatalogController::delete('commandes', $id); });
 Flight::route('GET /commandes/@id:[0-9]+', function ($id) { CatalogController::detail('commandes', $id); });
 Flight::route('GET /commandes', function () { CatalogController::index('commandes'); });

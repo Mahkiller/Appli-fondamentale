@@ -126,7 +126,7 @@
                   <?php elseif ($type === 'commandes' && $column['key'] === 'id'): ?>
                     <a class="link-dark fw-semibold" href="<?= e($detailUrl) ?>">N° <?= e($value) ?></a>
                   <?php elseif ($column['key'] === 'statut'): ?>
-                    <?php $statusLabels = ['en_cours' => 'En cours', 'payee' => 'Payée', 'annulee' => 'Annulée']; ?>
+                    <?php $statusLabels = ['draft' => 'Brouillon', 'validated' => 'Validée', 'delivered' => 'Livrée', 'cancelled' => 'Annulée']; ?>
                     <?= e($statusLabels[$value] ?? $value) ?>
                   <?php elseif ($column['key'] === 'prix' || $column['key'] === 'montant_total'): ?>
                     <?= e(number_format((float)$value, 0, ',', ' ')) ?> Ar
