@@ -11,7 +11,7 @@ $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 $db->exec('PRAGMA foreign_keys = ON');
 
 $tables = $db->query("SELECT name FROM sqlite_master WHERE type = 'table'")->fetchAll(PDO::FETCH_COLUMN);
-foreach (['users', 'customers', 'products', 'orders'] as $requiredTable) {
+foreach (['users', 'customers', 'products'] as $requiredTable) {
   if (!in_array($requiredTable, $tables, true)) {
     fwrite(STDERR, 'Table requise absente : ' . $requiredTable . PHP_EOL);
     exit(1);
@@ -20,7 +20,21 @@ foreach (['users', 'customers', 'products', 'orders'] as $requiredTable) {
 
 $db->beginTransaction();
 try {
-  foreach (['customers', 'products', 'orders'] as $table) {
+  foreach (['orders' => 'Order', 'order_lines' => 'OrderLine'] as $oldName => $newName) {
+    $hasOldName = in_array($oldName, $tables, true);
+    $hasNewName = in_array($newName, $tables, true);
+    if ($hasOldName && $hasNewName) {
+      throw new RuntimeException('Les tables ' . $oldName . ' et ' . $newName . ' coexistent ; migration manuelle requise.');
+    }
+    if ($hasOldName) {
+      $db->exec('ALTER TABLE ' . $oldName . ' RENAME TO "' . $newName . '"');
+      $tables[] = $newName;
+    } elseif (!$hasNewName) {
+      throw new RuntimeException('Table requise absente : ' . $newName);
+    }
+  }
+
+  foreach (['customers', 'products', '"Order"'] as $table) {
     $columns = $db->query('PRAGMA table_info(' . $table . ')')->fetchAll(PDO::FETCH_COLUMN, 1);
     if (!in_array('deleted_at', $columns, true)) {
       $db->exec('ALTER TABLE ' . $table . ' ADD COLUMN deleted_at TEXT');

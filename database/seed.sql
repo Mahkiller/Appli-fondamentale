@@ -20,9 +20,9 @@ INSERT INTO customers(nom, telephone, adresse) VALUES
   ('Client comptoir', NULL, NULL),
   ('Hery', '0320000000', 'Analakely');
 
-INSERT INTO orders(customer_id, user_id, statut) VALUES
+INSERT INTO "Order"(customer_id, user_id, statut) VALUES
   (2, 3, 'payee');
 
-INSERT INTO order_lines(order_id, product_id, quantite, prix_unitaire) VALUES
+INSERT INTO "OrderLine"(order_id, product_id, quantite, prix_unitaire) VALUES
   (1, 1, 2, 6000),
   (1, 9, 2, 500);

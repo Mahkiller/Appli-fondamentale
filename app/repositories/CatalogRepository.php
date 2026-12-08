@@ -39,10 +39,10 @@ class CatalogRepository {
               c.telephone AS customer_telephone, c.adresse AS customer_address,
               u.prenom || ' ' || u.nom AS employee_name,
               COALESCE(SUM(ol.quantite * ol.prix_unitaire), 0) AS montant_total
-       FROM orders o
+       FROM \"Order\" o
        JOIN customers c ON c.id = o.customer_id
        JOIN users u ON u.id = o.user_id
-       LEFT JOIN order_lines ol ON ol.order_id = o.id
+       LEFT JOIN \"OrderLine\" ol ON ol.order_id = o.id
        WHERE o.id = :id AND o.deleted_at IS NULL
        GROUP BY o.id, c.nom, c.telephone, c.adresse, u.prenom, u.nom"
     );
@@ -54,7 +54,7 @@ class CatalogRepository {
     $statement = $this->pdo->prepare(
       'SELECT p.nom AS product_name, ol.quantite, ol.prix_unitaire,
               ol.quantite * ol.prix_unitaire AS line_total
-       FROM order_lines ol JOIN products p ON p.id = ol.product_id
+       FROM "OrderLine" ol JOIN products p ON p.id = ol.product_id
        WHERE ol.order_id = :order_id
        ORDER BY ol.id'
     );
@@ -89,7 +89,7 @@ class CatalogRepository {
         'filter' => 'category',
       ],
       'commandes' => [
-        'from' => 'orders o JOIN customers c ON c.id = o.customer_id JOIN users u ON u.id = o.user_id LEFT JOIN order_lines ol ON ol.order_id = o.id',
+        'from' => '"Order" o JOIN customers c ON c.id = o.customer_id JOIN users u ON u.id = o.user_id LEFT JOIN "OrderLine" ol ON ol.order_id = o.id',
         'select' => "o.id, c.nom AS customer_name, o.statut, o.created_at, COALESCE(SUM(ol.quantite * ol.prix_unitaire), 0) AS montant_total",
         'search' => ['CAST(o.id AS TEXT)', 'c.nom', "CASE o.statut WHEN 'en_cours' THEN 'En cours' WHEN 'payee' THEN 'Payée' ELSE 'Annulée' END", "u.prenom || ' ' || u.nom"],
         'sorts' => ['id' => 'o.id', 'client' => 'customer_name', 'statut' => 'o.statut', 'date' => 'o.created_at', 'montant' => 'montant_total'],
@@ -179,7 +179,7 @@ class CatalogRepository {
   }
 
   public function archive($type, $id, $userId) {
-    $tables = ['clients' => 'customers', 'produits' => 'products', 'commandes' => 'orders'];
+    $tables = ['clients' => 'customers', 'produits' => 'products', 'commandes' => '"Order"'];
     if (!isset($tables[$type])) {
       throw new InvalidArgumentException('Type d’archive inconnu.');
     }
@@ -253,23 +253,23 @@ class CatalogRepository {
       'clients' => [
         'record' => 'SELECT id, nom, telephone, adresse, created_at FROM customers
                      WHERE id = :id AND deleted_at IS NULL',
-        'related' => 'SELECT id, statut, created_at FROM orders WHERE customer_id = :id ORDER BY id',
+        'related' => 'SELECT id, statut, created_at FROM "Order" WHERE customer_id = :id ORDER BY id',
       ],
       'produits' => [
         'record' => 'SELECT p.id, p.nom, p.description, p.prix, c.nom AS category_name
                      FROM products p JOIN categories c ON c.id = p.category_id
                      WHERE p.id = :id AND p.deleted_at IS NULL',
         'related' => 'SELECT ol.order_id, ol.quantite, ol.prix_unitaire
-                      FROM order_lines ol WHERE ol.product_id = :id ORDER BY ol.id',
+                      FROM "OrderLine" ol WHERE ol.product_id = :id ORDER BY ol.id',
       ],
       'commandes' => [
         'record' => 'SELECT o.id, o.customer_id, c.nom AS customer_name, o.user_id,
                             o.statut, o.created_at
-                     FROM orders o JOIN customers c ON c.id = o.customer_id
+                     FROM "Order" o JOIN customers c ON c.id = o.customer_id
                      WHERE o.id = :id AND o.deleted_at IS NULL',
         'related' => 'SELECT ol.id, ol.product_id, p.nom AS product_name,
                              ol.quantite, ol.prix_unitaire
-                      FROM order_lines ol JOIN products p ON p.id = ol.product_id
+                      FROM "OrderLine" ol JOIN products p ON p.id = ol.product_id
                       WHERE ol.order_id = :id ORDER BY ol.id',
       ],
     ];
