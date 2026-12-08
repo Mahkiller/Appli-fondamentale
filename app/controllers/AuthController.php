@@ -112,6 +112,11 @@ class AuthController {
     csrf_check();
 
     $request = Flight::request();
+    if (isset($request->data->role)) {
+      Flight::halt(400, 'Le rôle ne peut pas être modifié depuis le profil.');
+      return;
+    }
+
     $input = [
       'nom' => $request->data->nom,
       'prenom' => $request->data->prenom,
