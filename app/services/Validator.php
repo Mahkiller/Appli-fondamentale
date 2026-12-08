@@ -75,4 +75,25 @@ class Validator {
     $ok = !array_filter($errors);
     return ['ok' => $ok, 'errors' => $errors, 'values' => $values];
   }
+
+  public static function validatePasswordChange(array $input) {
+    $newPassword = (string)($input['new_password'] ?? '');
+    $confirmation = (string)($input['confirm_password'] ?? '');
+    $errors = [
+      'current_password' => '',
+      'new_password' => '',
+      'confirm_password' => '',
+    ];
+
+    if (strlen($newPassword) < 8) {
+      $errors['new_password'] = 'Le nouveau mot de passe doit contenir au moins 8 caractères.';
+    }
+    if ($confirmation === '') {
+      $errors['confirm_password'] = 'Veuillez confirmer le nouveau mot de passe.';
+    } elseif ($newPassword !== $confirmation) {
+      $errors['confirm_password'] = 'Les mots de passe ne correspondent pas.';
+    }
+
+    return ['ok' => !array_filter($errors), 'errors' => $errors];
+  }
 }

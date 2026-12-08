@@ -102,7 +102,9 @@ class AuthController {
       'prenom' => $user['prenom'],
       'email' => $user['email'],
     ], ['nom' => '', 'prenom' => '', 'email' => ''],
-      Flight::request()->query->enregistre === '1');
+      Flight::request()->query->enregistre === '1',
+      [],
+      Flight::request()->query->motdepasse === '1');
   }
 
   public static function saveProfile() {
@@ -140,13 +142,66 @@ class AuthController {
     Flight::redirect('/profil?enregistre=1');
   }
 
-  private static function renderProfile($user, array $values, array $errors, $success = false) {
+  public static function changePassword() {
+    $user = require_login();
+    csrf_check();
+
+    $request = Flight::request();
+    $input = [
+      'current_password' => (string)$request->data->current_password,
+      'new_password' => (string)$request->data->new_password,
+      'confirm_password' => (string)$request->data->confirm_password,
+    ];
+    $repository = new UserRepository(Flight::db());
+    $result = Validator::validatePasswordChange($input);
+    $currentHash = $repository->findPasswordHash($user['id']);
+
+    if (!$currentHash || !password_verify($input['current_password'], $currentHash)) {
+      $result['errors']['current_password'] = 'Le mot de passe actuel est incorrect.';
+      $result['ok'] = false;
+    }
+
+    if (!$result['ok']) {
+      Flight::response()->status(422);
+      self::renderProfile($user, [
+        'nom' => $user['nom'],
+        'prenom' => $user['prenom'],
+        'email' => $user['email'],
+      ], ['nom' => '', 'prenom' => '', 'email' => ''], false, $result['errors']);
+      return;
+    }
+
+    $passwordHash = password_hash($input['new_password'], PASSWORD_DEFAULT);
+    if (!is_string($passwordHash)) {
+      throw new RuntimeException('Impossible de chiffrer le nouveau mot de passe.');
+    }
+    $repository->updatePasswordHash($user['id'], $passwordHash);
+    session_regenerate_id(true);
+    Flight::redirect('/profil?motdepasse=1');
+  }
+
+  private static function renderProfile(
+    $user,
+    array $values,
+    array $errors,
+    $success = false,
+    array $passwordErrors = [],
+    $passwordChanged = false
+  ) {
+    $passwordErrors = array_merge([
+      'current_password' => '',
+      'new_password' => '',
+      'confirm_password' => '',
+    ], $passwordErrors);
+
     Flight::render('auth/profile', [
       'user' => $user,
       'activePath' => '/profil',
       'values' => $values,
       'errors' => $errors,
       'success' => $success,
+      'passwordErrors' => $passwordErrors,
+      'passwordChanged' => $passwordChanged,
     ]);
   }
 

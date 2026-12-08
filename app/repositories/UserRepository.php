@@ -29,6 +29,18 @@ class UserRepository {
     return $st->fetch() ?: null;
   }
 
+  public function findPasswordHash($id) {
+    $st = $this->pdo->prepare('SELECT password_hash FROM users WHERE id = ?');
+    $st->execute([(int)$id]);
+    $hash = $st->fetchColumn();
+    return $hash === false ? null : $hash;
+  }
+
+  public function updatePasswordHash($id, $passwordHash) {
+    $st = $this->pdo->prepare('UPDATE users SET password_hash = ? WHERE id = ?');
+    return $st->execute([(string)$passwordHash, (int)$id]);
+  }
+
   public function findById($id) {
     $st = $this->pdo->prepare("SELECT id, nom, prenom, email, role FROM users WHERE id=?");
     $st->execute([$id]);

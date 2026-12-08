@@ -27,3 +27,4 @@ Les commandes sont enregistrées avec leur statut et leur date de création. La 
 
 L’accueil (`/`) et le catalogue des produits (`/produits`) sont consultables en visiteur, sans connexion. Les pages des clients et des commandes restent réservées aux utilisateurs connectés.
 Chaque utilisateur connecté peut modifier son propre nom, prénom et e-mail depuis `/profil`. Le rôle n’est ni affiché comme champ modifiable ni accepté par cette requête.
+Le mot de passe peut également être changé depuis cette page après vérification de l’ancien mot de passe.
