@@ -14,6 +14,8 @@ Flight::route('GET /login', ['AuthController', 'showLogin']);
 Flight::route('POST /login', ['AuthController', 'postLogin']);
 Flight::route('POST /logout', ['AuthController', 'logout']);
 Flight::route('GET /', ['AuthController', 'home']);
+Flight::route('GET /profil', ['AuthController', 'showProfile']);
+Flight::route('POST /profil', ['AuthController', 'saveProfile']);
 Flight::route('GET /admin/users', ['AuthController', 'users']);
 Flight::route('POST /admin/users/role', ['AuthController', 'updateUserRole']);
 Flight::route('GET /admin/archive', ['CatalogController', 'archive']);

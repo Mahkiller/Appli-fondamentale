@@ -3,9 +3,14 @@ class UserRepository {
   private $pdo;
   public function __construct(PDO $pdo) { $this->pdo = $pdo; }
 
-  public function emailExists($email) {
-    $st = $this->pdo->prepare("SELECT 1 FROM users WHERE email=? LIMIT 1");
-    $st->execute([(string)$email]);
+  public function emailExists($email, $excludeUserId = null) {
+    if ($excludeUserId === null) {
+      $st = $this->pdo->prepare("SELECT 1 FROM users WHERE email=? LIMIT 1");
+      $st->execute([(string)$email]);
+    } else {
+      $st = $this->pdo->prepare("SELECT 1 FROM users WHERE email=? AND id<>? LIMIT 1");
+      $st->execute([(string)$email, (int)$excludeUserId]);
+    }
     return (bool)$st->fetchColumn();
   }
 
@@ -37,6 +42,18 @@ class UserRepository {
   public function updateRole($id, $role) {
     $st = $this->pdo->prepare("UPDATE users SET role=? WHERE id=?");
     return $st->execute([(string)$role, (int)$id]);
+  }
+
+  public function updateProfile($id, array $profile) {
+    $st = $this->pdo->prepare(
+      'UPDATE users SET nom = :nom, prenom = :prenom, email = :email WHERE id = :id'
+    );
+    return $st->execute([
+      ':nom' => $profile['nom'],
+      ':prenom' => $profile['prenom'],
+      ':email' => $profile['email'],
+      ':id' => (int)$id,
+    ]);
   }
 
   public function countAttempts($email, $since) {

@@ -95,6 +95,61 @@ class AuthController {
     Flight::render('admin/users', ['admin' => $admin, 'users' => $repo->findAllWithRole()]);
   }
 
+  public static function showProfile() {
+    $user = require_login();
+    self::renderProfile($user, [
+      'nom' => $user['nom'],
+      'prenom' => $user['prenom'],
+      'email' => $user['email'],
+    ], ['nom' => '', 'prenom' => '', 'email' => ''],
+      Flight::request()->query->enregistre === '1');
+  }
+
+  public static function saveProfile() {
+    $user = require_login();
+    csrf_check();
+
+    $request = Flight::request();
+    $input = [
+      'nom' => $request->data->nom,
+      'prenom' => $request->data->prenom,
+      'email' => $request->data->email,
+    ];
+    $repository = new UserRepository(Flight::db());
+    $result = Validator::validateProfile($input, $repository, $user['id']);
+
+    if (!$result['ok']) {
+      Flight::response()->status(422);
+      self::renderProfile($user, $result['values'], $result['errors']);
+      return;
+    }
+
+    try {
+      $repository->updateProfile($user['id'], $result['values']);
+    } catch (PDOException $error) {
+      if ($error->getCode() !== '23000') {
+        throw $error;
+      }
+
+      $result['errors']['email'] = 'Cet e-mail est déjà utilisé.';
+      Flight::response()->status(422);
+      self::renderProfile($user, $result['values'], $result['errors']);
+      return;
+    }
+
+    Flight::redirect('/profil?enregistre=1');
+  }
+
+  private static function renderProfile($user, array $values, array $errors, $success = false) {
+    Flight::render('auth/profile', [
+      'user' => $user,
+      'activePath' => '/profil',
+      'values' => $values,
+      'errors' => $errors,
+      'success' => $success,
+    ]);
+  }
+
   public static function updateUserRole() {
     csrf_check();
     $admin = require_login(['administrateur']);

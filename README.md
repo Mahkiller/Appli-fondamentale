@@ -26,3 +26,4 @@ Les listes proposent une recherche, un filtre adapté aux données, un tri par c
 Les commandes sont enregistrées avec leur statut et leur date de création. La liste des commandes peut être filtrée par statut et par période; les données de démonstration de `database/seed.sql` couvrent plusieurs statuts et dates.
 
 L’accueil (`/`) et le catalogue des produits (`/produits`) sont consultables en visiteur, sans connexion. Les pages des clients et des commandes restent réservées aux utilisateurs connectés.
+Chaque utilisateur connecté peut modifier son propre nom, prénom et e-mail depuis `/profil`. Le rôle n’est ni affiché comme champ modifiable ni accepté par cette requête.
