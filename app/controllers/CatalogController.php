@@ -86,6 +86,7 @@ class CatalogController {
       'canManageProducts' => $type === 'produits' && $user
         && in_array($user['role'], ['gestionnaire', 'administrateur'], true),
       'saved' => self::queryString(Flight::request()->query->enregistre) === '1',
+      'created' => self::queryString(Flight::request()->query->cree) === '1',
     ]);
   }
 
@@ -110,6 +111,92 @@ class CatalogController {
     }
 
     self::renderProductForm($user, $product, [], (int)$product['id']);
+  }
+
+  public static function newOrder() {
+    $user = require_login();
+    self::renderOrderForm($user, [
+      'customer_id' => '',
+      'lines' => [['product_id' => '', 'quantite' => '1']],
+    ], []);
+  }
+
+  public static function saveOrder() {
+    $user = require_login();
+    csrf_check();
+
+    $request = Flight::request();
+    $customerId = filter_var($request->data->customer_id, FILTER_VALIDATE_INT);
+    $rawLines = isset($_POST['lines']) && is_array($_POST['lines']) ? $_POST['lines'] : [];
+    $values = [
+      'customer_id' => self::queryString($request->data->customer_id),
+      'lines' => [],
+    ];
+    $errors = [];
+    $lines = [];
+
+    if (count($rawLines) > 50) {
+      $errors['global'] = 'Une commande ne peut pas dépasser 50 lignes.';
+      $rawLines = array_slice($rawLines, 0, 50, true);
+    }
+
+    foreach ($rawLines as $index => $line) {
+      if (!is_array($line)) {
+        $errors['global'] = 'Les lignes de commande envoyées sont invalides.';
+        continue;
+      }
+      $productValue = self::queryString($line['product_id'] ?? '');
+      $quantityValue = self::queryString($line['quantite'] ?? '');
+      $values['lines'][$index] = ['product_id' => $productValue, 'quantite' => $quantityValue];
+      if ($productValue === '') {
+        continue;
+      }
+
+      $productId = filter_var($productValue, FILTER_VALIDATE_INT);
+      $quantity = filter_var($quantityValue, FILTER_VALIDATE_INT);
+      if ($productId === false || $productId < 1) {
+        $errors['lines'][$index]['product_id'] = 'Choisissez un produit valide.';
+        continue;
+      }
+      if ($quantity === false || $quantity < 1) {
+        $errors['lines'][$index]['quantite'] = 'La quantité doit être un entier supérieur à zéro.';
+        continue;
+      }
+      $lines[] = ['product_id' => $productId, 'quantite' => $quantity];
+    }
+
+    if (!$lines) {
+      $errors['global'] = 'Ajoutez au moins un article à la commande.';
+    }
+    if ($customerId === false || $customerId < 1) {
+      $errors['customer_id'] = 'Choisissez un client valide.';
+    }
+
+    $repository = new CatalogRepository(Flight::db());
+    if (!$errors) {
+      try {
+        $orderId = $repository->createOrder($customerId, $user['id'], $lines);
+        Flight::redirect('/commandes/' . $orderId . '?cree=1');
+        return;
+      } catch (DomainException $error) {
+        $errors['global'] = $error->getMessage();
+      }
+    }
+
+    Flight::response()->status(422);
+    self::renderOrderForm($user, $values, $errors);
+  }
+
+  private static function renderOrderForm($user, array $values, array $errors) {
+    $repository = new CatalogRepository(Flight::db());
+    Flight::render('orders/form', [
+      'user' => $user,
+      'activePath' => '/commandes',
+      'values' => $values,
+      'errors' => $errors,
+      'customers' => $repository->orderCustomers(),
+      'products' => $repository->orderProducts(),
+    ]);
   }
 
   public static function saveProduct($id = null) {

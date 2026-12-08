@@ -25,3 +25,5 @@ Si une adresse ne correspond à aucune route, l’application renvoie le statut 
 Les listes proposent une recherche, un filtre adapté aux données, un tri par colonne et une pagination.
 
 L’accueil (`/`) et le catalogue des produits (`/produits`) sont consultables en visiteur, sans connexion. Les pages des clients et des commandes restent réservées aux utilisateurs connectés.
+
+Les utilisateurs connectés peuvent créer une commande depuis **Commandes** en choisissant un client et plusieurs produits avec leurs quantités. Le stock est vérifié puis décrémenté, et le prix unitaire est enregistré au moment de la commande.

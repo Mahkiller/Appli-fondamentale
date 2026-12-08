@@ -38,6 +38,9 @@
       </div>
     </section>
   <?php else: ?>
+    <?php if (!empty($created)): ?>
+      <div class="alert alert-success" role="status">La commande a été créée et le stock a été mis à jour.</div>
+    <?php endif; ?>
     <?php
       $statusLabels = ['en_cours' => 'En cours', 'payee' => 'Payée', 'annulee' => 'Annulée'];
       $statusClasses = ['en_cours' => 'bg-warning text-dark', 'payee' => 'bg-success', 'annulee' => 'bg-secondary'];

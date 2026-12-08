@@ -103,6 +103,110 @@ class CatalogRepository {
     return $statement->fetchAll();
   }
 
+  public function orderCustomers() {
+    return $this->pdo->query(
+      'SELECT id, nom, telephone
+       FROM customers
+       WHERE deleted_at IS NULL
+       ORDER BY nom, id'
+    )->fetchAll();
+  }
+
+  public function orderProducts() {
+    return $this->pdo->query(
+      'SELECT id, nom, prix, stock
+       FROM products
+       WHERE deleted_at IS NULL
+       ORDER BY nom, id'
+    )->fetchAll();
+  }
+
+  public function createOrder($customerId, $userId, array $lines) {
+    $quantities = [];
+    foreach ($lines as $line) {
+      $productId = filter_var($line['product_id'] ?? null, FILTER_VALIDATE_INT);
+      $quantity = filter_var($line['quantite'] ?? null, FILTER_VALIDATE_INT);
+      if ($productId === false || $productId < 1 || $quantity === false || $quantity < 1) {
+        throw new InvalidArgumentException('Les articles de la commande sont invalides.');
+      }
+      if ($quantity > PHP_INT_MAX - ($quantities[$productId] ?? 0)) {
+        throw new InvalidArgumentException('La quantité demandée est trop élevée.');
+      }
+      $quantities[$productId] = ($quantities[$productId] ?? 0) + $quantity;
+    }
+
+    if (!$quantities) {
+      throw new InvalidArgumentException('Ajoutez au moins un article à la commande.');
+    }
+
+    $this->pdo->beginTransaction();
+    try {
+      $customer = $this->pdo->prepare(
+        'SELECT 1 FROM customers WHERE id = :id AND deleted_at IS NULL'
+      );
+      $customer->execute([':id' => (int)$customerId]);
+      if (!$customer->fetchColumn()) {
+        throw new DomainException('Choisissez un client actif.');
+      }
+
+      $order = $this->pdo->prepare(
+        "INSERT INTO orders(customer_id, user_id, statut)
+         VALUES(:customer_id, :user_id, 'en_cours')"
+      );
+      $order->execute([
+        ':customer_id' => (int)$customerId,
+        ':user_id' => (int)$userId,
+      ]);
+      $orderId = (int)$this->pdo->lastInsertId();
+
+      $productQuery = $this->pdo->prepare(
+        'SELECT nom, prix, stock
+         FROM products
+         WHERE id = :id AND deleted_at IS NULL'
+      );
+      $stockUpdate = $this->pdo->prepare(
+        'UPDATE products SET stock = stock - :quantity
+         WHERE id = :id AND deleted_at IS NULL AND stock >= :quantity'
+      );
+      $lineInsert = $this->pdo->prepare(
+        'INSERT INTO order_lines(order_id, product_id, quantite, prix_unitaire)
+         VALUES(:order_id, :product_id, :quantity, :unit_price)'
+      );
+
+      foreach ($quantities as $productId => $quantity) {
+        $productQuery->execute([':id' => $productId]);
+        $product = $productQuery->fetch();
+        if (!$product) {
+          throw new DomainException('Un des produits choisis n’est plus disponible.');
+        }
+        if ((int)$product['stock'] < $quantity) {
+          throw new DomainException(
+            'Stock insuffisant pour « ' . $product['nom'] . ' » (disponible : ' . (int)$product['stock'] . ').'
+          );
+        }
+
+        $stockUpdate->execute([':id' => $productId, ':quantity' => $quantity]);
+        if ($stockUpdate->rowCount() !== 1) {
+          throw new DomainException('Le stock a changé. Vérifiez les quantités et réessayez.');
+        }
+        $lineInsert->execute([
+          ':order_id' => $orderId,
+          ':product_id' => $productId,
+          ':quantity' => $quantity,
+          ':unit_price' => (int)$product['prix'],
+        ]);
+      }
+
+      $this->pdo->commit();
+      return $orderId;
+    } catch (Throwable $error) {
+      if ($this->pdo->inTransaction()) {
+        $this->pdo->rollBack();
+      }
+      throw $error;
+    }
+  }
+
   public function list($type, array $filters, $sort, $direction, $page, $perPage) {
     $definitions = [
       'clients' => [

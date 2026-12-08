@@ -17,6 +17,9 @@
   <?php if ($type === 'produits' && !empty($canManageProducts)): ?>
     <p><a class="btn btn-primary" href="/produits/nouveau">Ajouter un produit</a></p>
   <?php endif; ?>
+  <?php if ($type === 'commandes'): ?>
+    <p><a class="btn btn-primary" href="/commandes/nouveau">Créer une commande</a></p>
+  <?php endif; ?>
   <?php if (!empty($deleted)): ?>
     <div class="alert alert-success" role="status">
       L’élément a été archivé. Ses données et ses éléments liés restent conservés.
