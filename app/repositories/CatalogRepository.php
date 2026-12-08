@@ -1,4 +1,15 @@
 <?php
+class OrderValidationException extends DomainException {
+  public $field;
+  public $productId;
+
+  public function __construct($message, $field, $productId = null) {
+    parent::__construct($message);
+    $this->field = $field;
+    $this->productId = $productId;
+  }
+}
+
 class CatalogRepository {
   private $pdo;
 
@@ -164,7 +175,7 @@ class CatalogRepository {
       );
       $customer->execute([':id' => (int)$customerId]);
       if (!$customer->fetchColumn()) {
-        throw new DomainException('Choisissez un client actif.');
+        throw new OrderValidationException('Choisissez un client actif.', 'customer_id');
       }
 
       $order = $this->pdo->prepare(
@@ -191,7 +202,7 @@ class CatalogRepository {
         $productQuery->execute([':id' => $productId]);
         $product = $productQuery->fetch();
         if (!$product) {
-          throw new DomainException('Un des produits choisis n’est plus disponible.');
+          throw new OrderValidationException('Ce produit n’est plus disponible.', 'product_id', $productId);
         }
         $lineInsert->execute([
           ':order_id' => $orderId,
@@ -248,7 +259,7 @@ class CatalogRepository {
       );
       $customer->execute([':id' => (int)$customerId]);
       if (!$customer->fetchColumn()) {
-        throw new DomainException('Choisissez un client actif.');
+        throw new OrderValidationException('Choisissez un client actif.', 'customer_id');
       }
 
       $productQuery = $this->pdo->prepare(
@@ -259,7 +270,7 @@ class CatalogRepository {
         $productQuery->execute([':id' => $productId]);
         $product = $productQuery->fetch();
         if (!$product) {
-          throw new DomainException('Un des produits choisis n’est plus disponible.');
+          throw new OrderValidationException('Ce produit n’est plus disponible.', 'product_id', $productId);
         }
         $preparedLines[] = [
           'product_id' => $productId,
@@ -401,7 +412,11 @@ class CatalogRepository {
         }
       } else {
         if ($line['deleted_at'] !== null) {
-          throw new DomainException('Le produit « ' . $line['nom'] . ' » a été archivé et ne peut pas être validé.');
+          throw new OrderValidationException(
+            'Ce produit a été archivé et ne peut pas être validé.',
+            'product_id',
+            (int)$line['product_id']
+          );
         }
         $decrement->execute([
           ':id' => (int)$line['product_id'],
@@ -411,8 +426,10 @@ class CatalogRepository {
           $stockQuery = $this->pdo->prepare('SELECT stock FROM products WHERE id = :id');
           $stockQuery->execute([':id' => (int)$line['product_id']]);
           $stock = $stockQuery->fetchColumn();
-          throw new DomainException(
-            'Stock insuffisant pour « ' . $line['nom'] . ' » (disponible : ' . (int)$stock . ').'
+          throw new OrderValidationException(
+            'Stock insuffisant pour « ' . $line['nom'] . ' » (disponible : ' . (int)$stock . ').',
+            'product_id',
+            (int)$line['product_id']
           );
         }
       }

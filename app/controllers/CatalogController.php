@@ -90,6 +90,7 @@ class CatalogController {
       'orderUpdated' => self::queryString(Flight::request()->query->modifie) === '1',
       'statusChanged' => self::queryString(Flight::request()->query->statut) === 'modifie',
       'statusError' => $type === 'commandes' ? self::takeOrderStatusError() : '',
+      'statusErrorProductId' => $type === 'commandes' ? self::takeOrderStatusErrorProductId() : null,
       'isAdministrator' => $user && $user['role'] === 'administrateur',
       'canEditOrder' => $type === 'commandes' && $detail['statut'] === 'draft' && $user
         && ($user['role'] === 'administrateur' || (int)$detail['creator_id'] === (int)$user['id']),
@@ -140,6 +141,8 @@ class CatalogController {
         $orderId = $repository->createOrder($input['customerId'], $user['id'], $input['lines']);
         Flight::redirect('/commandes/' . $orderId . '?cree=1');
         return;
+      } catch (OrderValidationException $error) {
+        self::attachOrderValidationError($input, $error);
       } catch (DomainException $error) {
         $input['errors']['global'] = $error->getMessage();
       } catch (InvalidArgumentException $error) {
@@ -206,6 +209,8 @@ class CatalogController {
         );
         Flight::redirect('/commandes/' . $orderId . '?modifie=1');
         return;
+      } catch (OrderValidationException $error) {
+        self::attachOrderValidationError($input, $error);
       } catch (DomainException $error) {
         $input['errors']['global'] = $error->getMessage();
       } catch (OutOfBoundsException $error) {
@@ -260,13 +265,35 @@ class CatalogController {
     }
 
     if (!$lines) {
-      $errors['global'] = 'Ajoutez au moins un article à la commande.';
+      if (!$values['lines']) {
+        $values['lines'][0] = ['product_id' => '', 'quantite' => '1'];
+      }
+      $firstLine = array_key_first($values['lines']);
+      $errors['lines'][$firstLine]['product_id'] = 'Ajoutez au moins un article à la commande.';
     }
     if ($customerId === false || $customerId < 1) {
       $errors['customer_id'] = 'Choisissez un client valide.';
     }
 
     return ['customerId' => $customerId, 'values' => $values, 'errors' => $errors, 'lines' => $lines];
+  }
+
+  private static function attachOrderValidationError(array &$input, OrderValidationException $error) {
+    if ($error->field === 'customer_id') {
+      $input['errors']['customer_id'] = $error->getMessage();
+      return;
+    }
+
+    $matched = false;
+    foreach ($input['values']['lines'] as $index => $line) {
+      if ((int)$line['product_id'] === (int)$error->productId) {
+        $input['errors']['lines'][$index]['product_id'] = $error->getMessage();
+        $matched = true;
+      }
+    }
+    if ($matched) return;
+
+    $input['errors']['global'] = $error->getMessage();
   }
 
   public static function changeOrderStatus($id) {
@@ -297,8 +324,14 @@ class CatalogController {
         Flight::render('errors/404', ['user' => $user]);
         return;
       }
+    } catch (OrderValidationException $error) {
+      $_SESSION['order_status_error'] = $error->getMessage();
+      $_SESSION['order_status_error_product_id'] = $error->productId;
+      Flight::redirect('/commandes/' . $orderId);
+      return;
     } catch (DomainException $error) {
       $_SESSION['order_status_error'] = $error->getMessage();
+      unset($_SESSION['order_status_error_product_id']);
       Flight::redirect('/commandes/' . $orderId);
       return;
     }
@@ -310,6 +343,12 @@ class CatalogController {
     $error = $_SESSION['order_status_error'] ?? '';
     unset($_SESSION['order_status_error']);
     return is_string($error) ? $error : '';
+  }
+
+  private static function takeOrderStatusErrorProductId() {
+    $productId = $_SESSION['order_status_error_product_id'] ?? null;
+    unset($_SESSION['order_status_error_product_id']);
+    return filter_var($productId, FILTER_VALIDATE_INT) ?: null;
   }
 
   private static function renderOrderForm($user, array $values, array $errors, $orderId) {

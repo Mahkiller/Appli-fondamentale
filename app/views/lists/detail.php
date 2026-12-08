@@ -131,6 +131,9 @@
                 <td><?= e(number_format((float)$item['prix_unitaire'], 0, ',', ' ')) ?> Ar</td>
                 <td><?= e(number_format((float)$item['line_total'], 0, ',', ' ')) ?> Ar</td>
               </tr>
+              <?php if (!empty($statusErrorProductId) && (int)$statusErrorProductId === (int)$item['product_id']): ?>
+                <tr><td class="text-danger small pt-0" colspan="4" role="alert"><?= e($statusError) ?></td></tr>
+              <?php endif; ?>
             <?php endforeach; ?>
           <?php endif; ?>
         </tbody>
