@@ -72,6 +72,7 @@ try {
     )
   ");
   $db->exec('CREATE INDEX IF NOT EXISTS idx_deleted_records_deleted_at ON deleted_records(deleted_at)');
+  $db->exec('CREATE INDEX IF NOT EXISTS idx_orders_status_created_at ON orders(statut, created_at)');
   $db->commit();
 } catch (Throwable $error) {
   if ($db->inTransaction()) {
