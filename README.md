@@ -26,7 +26,7 @@ Les listes proposent une recherche, un filtre adapté aux données, un tri par c
 
 L’accueil (`/`) et le catalogue des produits (`/produits`) sont consultables en visiteur, sans connexion. Les pages des clients et des commandes restent réservées aux utilisateurs connectés.
 
-Les utilisateurs connectés peuvent créer une commande depuis **Commandes** en choisissant un client et plusieurs produits avec leurs quantités. Elle est d’abord enregistrée en brouillon, sans réservation de stock. Seul un administrateur peut la valider (le stock est alors vérifié et décrémenté). Les gestionnaires et administrateurs peuvent ensuite la marquer comme livrée ou l’annuler. L’annulation d’une commande validée restitue le stock. Les commandes livrées ou annulées sont définitives.
+Les utilisateurs connectés peuvent créer une commande depuis **Commandes** en choisissant un client et plusieurs produits avec leurs quantités. Ils peuvent modifier uniquement leurs propres commandes tant qu’elles sont en brouillon ; un administrateur peut modifier tous les brouillons. Une commande est d’abord enregistrée sans réservation de stock. Seul un administrateur peut la valider (le stock est alors vérifié et décrémenté). Les gestionnaires et administrateurs peuvent ensuite la marquer comme livrée ou l’annuler. L’annulation d’une commande validée restitue le stock. Les commandes livrées ou annulées sont définitives.
 
 Après mise à jour, exécutez `php database/migrate.php` pour adapter une base existante. Les anciens statuts `en_cours` et `payee` deviennent `validated`, et `annulee` devient `cancelled`.
 

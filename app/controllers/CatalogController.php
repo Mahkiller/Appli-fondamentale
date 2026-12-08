@@ -87,9 +87,12 @@ class CatalogController {
         && in_array($user['role'], ['gestionnaire', 'administrateur'], true),
       'saved' => self::queryString(Flight::request()->query->enregistre) === '1',
       'created' => self::queryString(Flight::request()->query->cree) === '1',
+      'orderUpdated' => self::queryString(Flight::request()->query->modifie) === '1',
       'statusChanged' => self::queryString(Flight::request()->query->statut) === 'modifie',
       'statusError' => $type === 'commandes' ? self::takeOrderStatusError() : '',
       'isAdministrator' => $user && $user['role'] === 'administrateur',
+      'canEditOrder' => $type === 'commandes' && $detail['statut'] === 'draft' && $user
+        && ($user['role'] === 'administrateur' || (int)$detail['creator_id'] === (int)$user['id']),
       'canManageOrderStatus' => $type === 'commandes' && $user
         && in_array($user['role'], ['gestionnaire', 'administrateur'], true),
     ]);
@@ -123,20 +126,106 @@ class CatalogController {
     self::renderOrderForm($user, [
       'customer_id' => '',
       'lines' => [['product_id' => '', 'quantite' => '1']],
-    ], []);
+    ], [], null);
   }
 
   public static function saveOrder() {
     $user = require_login();
     csrf_check();
 
-    $request = Flight::request();
-    $customerId = filter_var($request->data->customer_id, FILTER_VALIDATE_INT);
+    $input = self::orderInput(Flight::request());
+    $repository = new CatalogRepository(Flight::db());
+    if (!$input['errors']) {
+      try {
+        $orderId = $repository->createOrder($input['customerId'], $user['id'], $input['lines']);
+        Flight::redirect('/commandes/' . $orderId . '?cree=1');
+        return;
+      } catch (DomainException $error) {
+        $input['errors']['global'] = $error->getMessage();
+      } catch (InvalidArgumentException $error) {
+        $input['errors']['global'] = $error->getMessage();
+      }
+    }
+
+    Flight::response()->status(422);
+    self::renderOrderForm($user, $input['values'], $input['errors'], null);
+  }
+
+  public static function editOrder($id) {
+    $user = require_login();
+    $orderId = filter_var($id, FILTER_VALIDATE_INT);
+    if (!$orderId || $orderId < 1) {
+      Flight::response()->status(404);
+      Flight::render('errors/404', ['user' => $user]);
+      return;
+    }
+
+    $repository = new CatalogRepository(Flight::db());
+    $order = $repository->findOrder($orderId);
+    if (!$order || $order['statut'] !== 'draft'
+      || ($user['role'] !== 'administrateur' && (int)$order['creator_id'] !== (int)$user['id'])) {
+      Flight::response()->status(404);
+      Flight::render('errors/404', ['user' => $user]);
+      return;
+    }
+
+    $lines = [];
+    foreach ($repository->findOrderLines($orderId) as $line) {
+      $lines[] = [
+        'product_id' => (string)$line['product_id'],
+        'quantite' => (string)$line['quantite'],
+      ];
+    }
+    self::renderOrderForm($user, [
+      'customer_id' => (string)$order['customer_id'],
+      'lines' => $lines ?: [['product_id' => '', 'quantite' => '1']],
+    ], [], $orderId);
+  }
+
+  public static function updateOrder($id) {
+    $user = require_login();
+    csrf_check();
+
+    $orderId = filter_var($id, FILTER_VALIDATE_INT);
+    if (!$orderId || $orderId < 1) {
+      Flight::response()->status(404);
+      Flight::render('errors/404', ['user' => $user]);
+      return;
+    }
+
+    $input = self::orderInput(Flight::request());
+    $repository = new CatalogRepository(Flight::db());
+    if (!$input['errors']) {
+      try {
+        $repository->updateDraftOrder(
+          $orderId,
+          $user['id'],
+          $user['role'] === 'administrateur',
+          $input['customerId'],
+          $input['lines']
+        );
+        Flight::redirect('/commandes/' . $orderId . '?modifie=1');
+        return;
+      } catch (DomainException $error) {
+        $input['errors']['global'] = $error->getMessage();
+      } catch (OutOfBoundsException $error) {
+        Flight::response()->status(404);
+        Flight::render('errors/404', ['user' => $user]);
+        return;
+      } catch (InvalidArgumentException $error) {
+        $input['errors']['global'] = $error->getMessage();
+      }
+    }
+
+    Flight::response()->status(422);
+    self::renderOrderForm($user, $input['values'], $input['errors'], $orderId);
+  }
+
+  private static function orderInput($request) {
+    $customerValue = self::queryString($request->data->customer_id);
+    $customerId = filter_var($customerValue, FILTER_VALIDATE_INT);
     $rawLines = isset($_POST['lines']) && is_array($_POST['lines']) ? $_POST['lines'] : [];
-    $values = [
-      'customer_id' => self::queryString($request->data->customer_id),
-      'lines' => [],
-    ];
+    $values = ['customer_id' => $customerValue, 'lines' => []];
     $errors = [];
     $lines = [];
 
@@ -177,19 +266,7 @@ class CatalogController {
       $errors['customer_id'] = 'Choisissez un client valide.';
     }
 
-    $repository = new CatalogRepository(Flight::db());
-    if (!$errors) {
-      try {
-        $orderId = $repository->createOrder($customerId, $user['id'], $lines);
-        Flight::redirect('/commandes/' . $orderId . '?cree=1');
-        return;
-      } catch (DomainException $error) {
-        $errors['global'] = $error->getMessage();
-      }
-    }
-
-    Flight::response()->status(422);
-    self::renderOrderForm($user, $values, $errors);
+    return ['customerId' => $customerId, 'values' => $values, 'errors' => $errors, 'lines' => $lines];
   }
 
   public static function changeOrderStatus($id) {
@@ -235,13 +312,14 @@ class CatalogController {
     return is_string($error) ? $error : '';
   }
 
-  private static function renderOrderForm($user, array $values, array $errors) {
+  private static function renderOrderForm($user, array $values, array $errors, $orderId) {
     $repository = new CatalogRepository(Flight::db());
     Flight::render('orders/form', [
       'user' => $user,
       'activePath' => '/commandes',
       'values' => $values,
       'errors' => $errors,
+      'orderId' => $orderId,
       'customers' => $repository->orderCustomers(),
       'products' => $repository->orderProducts(),
     ]);

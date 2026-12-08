@@ -3,14 +3,14 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Créer une commande | Gargote</title>
+  <title><?= $orderId ? 'Modifier une commande' : 'Créer une commande' ?> | Gargote</title>
   <link rel="stylesheet" href="/css/bootstrap.min.css">
 </head>
 <body class="bg-light">
 <?php include __DIR__ . '/../partials/navigation.php'; ?>
 <main class="container py-4">
-  <p><a class="btn btn-outline-secondary" href="/commandes">Retour aux commandes</a></p>
-  <h1 class="h2 mb-4">Créer une commande</h1>
+  <p><a class="btn btn-outline-secondary" href="<?= $orderId ? '/commandes/' . e($orderId) : '/commandes' ?>">Retour<?= $orderId ? ' à la commande' : ' aux commandes' ?></a></p>
+  <h1 class="h2 mb-4"><?= $orderId ? 'Modifier la commande #' . e($orderId) : 'Créer une commande' ?></h1>
 
   <?php if (!empty($errors['global'])): ?>
     <div class="alert alert-danger" role="alert"><?= e($errors['global']) ?></div>
@@ -22,7 +22,7 @@
     <div class="alert alert-warning" role="status">Aucun produit actif n’est disponible pour une commande.</div>
   <?php endif; ?>
 
-  <form method="post" action="/commandes/nouveau" class="card card-body" id="order-form">
+  <form method="post" action="<?= $orderId ? '/commandes/' . e($orderId) . '/modifier' : '/commandes/nouveau' ?>" class="card card-body" id="order-form">
     <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
 
     <div class="mb-4">
@@ -72,8 +72,8 @@
     <p class="h5 text-end">Total estimé : <span id="order-total">0</span> Ar</p>
 
     <div class="d-flex gap-2">
-      <button class="btn btn-primary" type="submit" <?= !$customers || !$products ? 'disabled' : '' ?>>Créer le brouillon</button>
-      <a class="btn btn-outline-secondary" href="/commandes">Annuler</a>
+      <button class="btn btn-primary" type="submit" <?= !$customers || !$products ? 'disabled' : '' ?>><?= $orderId ? 'Enregistrer les modifications' : 'Créer le brouillon' ?></button>
+      <a class="btn btn-outline-secondary" href="<?= $orderId ? '/commandes/' . e($orderId) : '/commandes' ?>">Annuler</a>
     </div>
   </form>
 

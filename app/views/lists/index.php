@@ -108,7 +108,7 @@
             </th>
           <?php endforeach; ?>
           <?php if (!empty($canManageProducts)): ?><th scope="col">Modification</th><?php endif; ?>
-          <?php if (!empty($canDelete)): ?><th scope="col">Suppression</th><?php endif; ?>
+          <?php if (!empty($canDelete)): ?><th scope="col"><?= $type === 'commandes' ? 'Actions' : 'Suppression' ?></th><?php endif; ?>
         </tr>
       </thead>
       <tbody>
@@ -144,9 +144,16 @@
               <?php endif; ?>
               <?php if (!empty($canDelete)): ?>
                 <td>
+                  <?php if ($type === 'commandes' && in_array($row['statut'], ['draft', 'validated'], true)): ?>
+                    <form method="post" action="/commandes/<?= e($row['id']) ?>/statut" class="mb-2" onsubmit="return confirm('Annuler cette commande ?<?= $row['statut'] === 'validated' ? ' Le stock sera restitué.' : '' ?>')">
+                      <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
+                      <input type="hidden" name="statut" value="cancelled">
+                      <button class="btn btn-outline-danger btn-sm" type="submit">Annuler</button>
+                    </form>
+                  <?php endif; ?>
                   <form method="post" action="/<?= e($type) ?>/<?= e($row['id']) ?>/delete" onsubmit="return confirm('Archiver cet élément ? Les données liées seront conservées.')">
                     <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
-                    <button class="btn btn-outline-danger btn-sm" type="submit">Supprimer</button>
+                    <button class="btn btn-outline-secondary btn-sm" type="submit">Supprimer</button>
                   </form>
                 </td>
               <?php endif; ?>

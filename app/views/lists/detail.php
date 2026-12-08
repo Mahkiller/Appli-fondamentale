@@ -41,6 +41,9 @@
     <?php if (!empty($created)): ?>
       <div class="alert alert-success" role="status">La commande a été créée en brouillon. Le stock sera vérifié lors de sa validation.</div>
     <?php endif; ?>
+    <?php if (!empty($orderUpdated)): ?>
+      <div class="alert alert-success" role="status">La commande a été modifiée.</div>
+    <?php endif; ?>
     <?php if (!empty($statusChanged)): ?>
       <div class="alert alert-success" role="status">Le statut de la commande a été mis à jour.</div>
     <?php endif; ?>
@@ -78,6 +81,10 @@
         </dl>
       </div>
     </section>
+
+    <?php if (!empty($canEditOrder)): ?>
+      <p><a class="btn btn-outline-primary mb-4" href="/commandes/<?= e($detail['id']) ?>/modifier">Modifier cette commande</a></p>
+    <?php endif; ?>
 
     <?php if (!empty($canManageOrderStatus)): ?>
       <?php

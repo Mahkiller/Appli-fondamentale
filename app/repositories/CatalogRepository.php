@@ -76,7 +76,7 @@ class CatalogRepository {
 
   public function findOrder($id) {
     $statement = $this->pdo->prepare(
-      "SELECT o.id, o.statut, o.created_at, c.nom AS customer_name,
+      "SELECT o.id, o.user_id AS creator_id, o.customer_id, o.statut, o.created_at, c.nom AS customer_name,
               c.telephone AS customer_telephone, c.adresse AS customer_address,
               u.prenom || ' ' || u.nom AS employee_name,
               COALESCE(SUM(ol.quantite * ol.prix_unitaire), 0) AS montant_total
@@ -85,7 +85,7 @@ class CatalogRepository {
        JOIN users u ON u.id = o.user_id
        LEFT JOIN order_lines ol ON ol.order_id = o.id
        WHERE o.id = :id AND o.deleted_at IS NULL
-       GROUP BY o.id, c.nom, c.telephone, c.adresse, u.prenom, u.nom"
+       GROUP BY o.id, o.user_id, o.customer_id, c.nom, c.telephone, c.adresse, u.prenom, u.nom"
     );
     $statement->execute([':id' => (int)$id]);
     return $statement->fetch() ?: null;
@@ -93,7 +93,7 @@ class CatalogRepository {
 
   public function findOrderLines($orderId) {
     $statement = $this->pdo->prepare(
-      'SELECT p.nom AS product_name, ol.quantite, ol.prix_unitaire,
+      'SELECT p.id AS product_id, p.nom AS product_name, ol.quantite, ol.prix_unitaire,
               ol.quantite * ol.prix_unitaire AS line_total
        FROM order_lines ol JOIN products p ON p.id = ol.product_id
        WHERE ol.order_id = :order_id
@@ -203,6 +203,101 @@ class CatalogRepository {
 
       $this->pdo->commit();
       return $orderId;
+    } catch (Throwable $error) {
+      if ($this->pdo->inTransaction()) {
+        $this->pdo->rollBack();
+      }
+      throw $error;
+    }
+  }
+
+  public function updateDraftOrder($orderId, $userId, $isAdministrator, $customerId, array $lines) {
+    $quantities = [];
+    foreach ($lines as $line) {
+      $productId = filter_var($line['product_id'] ?? null, FILTER_VALIDATE_INT);
+      $quantity = filter_var($line['quantite'] ?? null, FILTER_VALIDATE_INT);
+      if ($productId === false || $productId < 1 || $quantity === false || $quantity < 1) {
+        throw new InvalidArgumentException('Les articles de la commande sont invalides.');
+      }
+      if ($quantity > PHP_INT_MAX - ($quantities[$productId] ?? 0)) {
+        throw new InvalidArgumentException('La quantité demandée est trop élevée.');
+      }
+      $quantities[$productId] = ($quantities[$productId] ?? 0) + $quantity;
+    }
+    if (!$quantities) {
+      throw new InvalidArgumentException('Ajoutez au moins un article à la commande.');
+    }
+
+    $this->pdo->beginTransaction();
+    try {
+      $orderQuery = $this->pdo->prepare(
+        'SELECT user_id FROM orders
+         WHERE id = :id AND statut = :status AND deleted_at IS NULL'
+      );
+      $orderQuery->execute([':id' => (int)$orderId, ':status' => 'draft']);
+      $ownerId = $orderQuery->fetchColumn();
+      if ($ownerId === false) {
+        throw new OutOfBoundsException('Cette commande n’existe plus ou n’est plus modifiable.');
+      }
+      if (!$isAdministrator && (int)$ownerId !== (int)$userId) {
+        throw new OutOfBoundsException('Vous ne pouvez modifier que vos propres commandes.');
+      }
+
+      $customer = $this->pdo->prepare(
+        'SELECT 1 FROM customers WHERE id = :id AND deleted_at IS NULL'
+      );
+      $customer->execute([':id' => (int)$customerId]);
+      if (!$customer->fetchColumn()) {
+        throw new DomainException('Choisissez un client actif.');
+      }
+
+      $productQuery = $this->pdo->prepare(
+        'SELECT nom, prix FROM products WHERE id = :id AND deleted_at IS NULL'
+      );
+      $preparedLines = [];
+      foreach ($quantities as $productId => $quantity) {
+        $productQuery->execute([':id' => $productId]);
+        $product = $productQuery->fetch();
+        if (!$product) {
+          throw new DomainException('Un des produits choisis n’est plus disponible.');
+        }
+        $preparedLines[] = [
+          'product_id' => $productId,
+          'quantite' => $quantity,
+          'prix_unitaire' => (int)$product['prix'],
+        ];
+      }
+
+      $updateOrder = $this->pdo->prepare(
+        'UPDATE orders SET customer_id = :customer_id
+         WHERE id = :id AND statut = :status AND deleted_at IS NULL'
+      );
+      $updateOrder->execute([
+        ':customer_id' => (int)$customerId,
+        ':id' => (int)$orderId,
+        ':status' => 'draft',
+      ]);
+      if ($updateOrder->rowCount() !== 1) {
+        throw new DomainException('Cette commande a changé. Rechargez la page.');
+      }
+
+      $deleteLines = $this->pdo->prepare('DELETE FROM order_lines WHERE order_id = :order_id');
+      $deleteLines->execute([':order_id' => (int)$orderId]);
+      $insertLine = $this->pdo->prepare(
+        'INSERT INTO order_lines(order_id, product_id, quantite, prix_unitaire)
+         VALUES(:order_id, :product_id, :quantity, :unit_price)'
+      );
+      foreach ($preparedLines as $line) {
+        $insertLine->execute([
+          ':order_id' => (int)$orderId,
+          ':product_id' => $line['product_id'],
+          ':quantity' => $line['quantite'],
+          ':unit_price' => $line['prix_unitaire'],
+        ]);
+      }
+
+      $this->pdo->commit();
+      return true;
     } catch (Throwable $error) {
       if ($this->pdo->inTransaction()) {
         $this->pdo->rollBack();
