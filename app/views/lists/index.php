@@ -430,12 +430,52 @@
 
     <nav class="mt-4" aria-label="Pagination">
 
-      <ul class="pagination justify-content-center">
+      <?php
+        $paginationPages = [1];
+        for (
+          $pageNumber = max(2, $page - 1);
+          $pageNumber <= min($result['pages'] - 1, $page + 1);
+          $pageNumber++
+        ) {
+          $paginationPages[] = $pageNumber;
+        }
+        if ($result['pages'] > 1) {
+          $paginationPages[] = $result['pages'];
+        }
+        $paginationPages = array_values(array_unique($paginationPages));
+      ?>
 
-        <?php for ($pageNumber = 1; $pageNumber <= $result['pages']; $pageNumber++): ?>
+      <ul class="pagination justify-content-center flex-wrap">
+        <?php if ($page > 1): ?>
+          <?php
+            $previousQuery = array_filter([
+              'search' => $filters['search'],
+              'contact' => $filters['contact'],
+              'category' => $filters['category'],
+              'status' => $filters['status'],
+              'date_from' => $filters['date_from'],
+              'date_to' => $filters['date_to'],
+              'sort' => $result['sort'],
+              'direction' => $result['direction'],
+              'page' => $page - 1,
+            ], function ($value) {
+              return $value !== '';
+            });
+          ?>
+          <li class="page-item">
+            <a class="page-link" href="/<?= e($type) ?>?<?= e(http_build_query($previousQuery)) ?>" aria-label="Page précédente">Précédent</a>
+          </li>
+        <?php endif; ?>
+
+        <?php $previousPage = 0; ?>
+        <?php foreach ($paginationPages as $pageNumber): ?>
+          <?php if ($previousPage > 0 && $pageNumber - $previousPage > 1): ?>
+            <li class="page-item disabled" aria-hidden="true">
+              <span class="page-link">…</span>
+            </li>
+          <?php endif; ?>
 
           <?php
-
             // Conserver les filtres lors du changement de page
             $pageQuery = array_filter([
               'search' => $filters['search'],
@@ -450,7 +490,6 @@
             ], function ($value) {
               return $value !== '';
             });
-
           ?>
 
           <li class="page-item <?= $pageNumber === $page ? 'active' : '' ?>">
@@ -464,9 +503,29 @@
             </a>
 
           </li>
+          <?php $previousPage = $pageNumber; ?>
+        <?php endforeach; ?>
 
-        <?php endfor; ?>
-
+        <?php if ($page < $result['pages']): ?>
+          <?php
+            $nextQuery = array_filter([
+              'search' => $filters['search'],
+              'contact' => $filters['contact'],
+              'category' => $filters['category'],
+              'status' => $filters['status'],
+              'date_from' => $filters['date_from'],
+              'date_to' => $filters['date_to'],
+              'sort' => $result['sort'],
+              'direction' => $result['direction'],
+              'page' => $page + 1,
+            ], function ($value) {
+              return $value !== '';
+            });
+          ?>
+          <li class="page-item">
+            <a class="page-link" href="/<?= e($type) ?>?<?= e(http_build_query($nextQuery)) ?>" aria-label="Page suivante">Suivant</a>
+          </li>
+        <?php endif; ?>
       </ul>
 
     </nav>
