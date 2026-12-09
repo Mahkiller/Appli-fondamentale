@@ -42,6 +42,23 @@ try {
       deleted_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     )
   ");
+  $db->exec("
+    CREATE TABLE IF NOT EXISTS password_reset_tokens (
+      user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      token_hash TEXT NOT NULL UNIQUE,
+      expires_at INTEGER NOT NULL,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )
+  ");
+  $db->exec('CREATE INDEX IF NOT EXISTS idx_password_reset_tokens_expires_at ON password_reset_tokens(expires_at)');
+  $db->exec("
+    CREATE TABLE IF NOT EXISTS password_reset_requests (
+      email TEXT NOT NULL COLLATE NOCASE,
+      requested_at INTEGER NOT NULL
+    )
+  ");
+  $db->exec('CREATE INDEX IF NOT EXISTS idx_password_reset_requests_email_requested_at ON password_reset_requests(email, requested_at)');
+  $db->exec('CREATE INDEX IF NOT EXISTS idx_password_reset_requests_requested_at ON password_reset_requests(requested_at)');
   $db->exec('CREATE INDEX IF NOT EXISTS idx_deleted_records_deleted_at ON deleted_records(deleted_at)');
   $db->exec('CREATE INDEX IF NOT EXISTS idx_orders_status_created_at ON orders(statut, created_at)');
 

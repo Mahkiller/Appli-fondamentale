@@ -10,6 +10,7 @@
 <?php $user = null; include __DIR__ . '/../partials/navigation.php'; ?>
 <main class="container mt-5" style="max-width:420px">
   <h1 class="h3 mb-4">Gargote : connexion</h1>
+  <?php if (!empty($passwordReset)): ?><div class="alert alert-success" role="status">Votre mot de passe a été réinitialisé. Vous pouvez vous connecter.</div><?php endif; ?>
   <?php if ($error): ?><div class="alert alert-danger" role="alert"><?= e($error) ?></div><?php endif; ?>
   <form method="post" action="/login">
     <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
@@ -28,7 +29,8 @@
     </div>
     <button class="btn btn-success w-100">Se connecter</button>
   </form>
-  <p class="mt-3"><a href="/register">Créer un compte</a></p>
+  <p class="mt-3"><a href="/mot-de-passe-oublie">Mot de passe oublié ?</a></p>
+  <p><a href="/register">Créer un compte</a></p>
 </main>
 <script src="/js/password-toggle.js" defer></script>
 </body>

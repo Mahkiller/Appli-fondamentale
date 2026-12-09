@@ -12,6 +12,10 @@ Flight::route('POST /api/validate/register', ['AuthController', 'validateRegiste
 
 Flight::route('GET /login', ['AuthController', 'showLogin']);
 Flight::route('POST /login', ['AuthController', 'postLogin']);
+Flight::route('GET /mot-de-passe-oublie', ['AuthController', 'showForgotPassword']);
+Flight::route('POST /mot-de-passe-oublie', ['AuthController', 'postForgotPassword']);
+Flight::route('GET /reinitialiser-mot-de-passe', ['AuthController', 'showResetPassword']);
+Flight::route('POST /reinitialiser-mot-de-passe', ['AuthController', 'postResetPassword']);
 Flight::route('POST /logout', ['AuthController', 'logout']);
 Flight::route('GET /', ['AuthController', 'home']);
 Flight::route('GET /profil', ['AuthController', 'showProfile']);

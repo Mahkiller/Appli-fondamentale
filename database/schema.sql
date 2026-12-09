@@ -53,6 +53,21 @@ CREATE TABLE IF NOT EXISTS login_attempts (
   email TEXT NOT NULL COLLATE NOCASE,
   attempted_at INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS password_reset_requests (
+  email TEXT NOT NULL COLLATE NOCASE,
+  requested_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_password_reset_requests_email_requested_at
+  ON password_reset_requests(email, requested_at);
+CREATE INDEX IF NOT EXISTS idx_password_reset_requests_requested_at
+  ON password_reset_requests(requested_at);
+CREATE TABLE IF NOT EXISTS password_reset_tokens (
+  user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  token_hash TEXT NOT NULL UNIQUE,
+  expires_at INTEGER NOT NULL,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_password_reset_tokens_expires_at ON password_reset_tokens(expires_at);
 CREATE TABLE IF NOT EXISTS deleted_records (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   entity_type TEXT NOT NULL CHECK (entity_type IN ('clients','produits','commandes')),

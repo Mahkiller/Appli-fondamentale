@@ -46,7 +46,131 @@ class AuthController {
 
   public static function showLogin() {
     if (current_user()) { Flight::redirect('/'); return; }
-    Flight::render('auth/login', ['email' => '', 'error' => '']);
+    Flight::render('auth/login', [
+      'email' => '',
+      'error' => '',
+      'passwordReset' => Flight::request()->query->motdepasse === '1',
+    ]);
+  }
+
+  public static function showForgotPassword() {
+    if (current_user()) { Flight::redirect('/'); return; }
+    Flight::render('auth/forgot-password', [
+      'email' => '',
+      'error' => '',
+      'success' => false,
+      'resetLink' => '',
+    ]);
+  }
+
+  public static function postForgotPassword() {
+    if (current_user()) { Flight::redirect('/'); return; }
+    csrf_check();
+
+    $email = trim((string)Flight::request()->data->email);
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+      Flight::response()->status(422);
+      Flight::render('auth/forgot-password', [
+        'email' => $email,
+        'error' => 'Saisissez une adresse e-mail valide.',
+        'success' => false,
+        'resetLink' => '',
+      ]);
+      return;
+    }
+
+    $repository = new UserRepository(Flight::db());
+    $withinRateLimit = $repository->registerPasswordResetRequest($email, time(), 5, 900);
+    $token = bin2hex(random_bytes(32));
+    $userId = $withinRateLimit ? $repository->findIdByEmail($email) : null;
+    if ($withinRateLimit && $userId !== null) {
+      $tokenHash = hash('sha256', $token);
+      $repository->storePasswordResetToken($userId, $tokenHash, time() + 3600);
+    }
+    $resetLink = '/reinitialiser-mot-de-passe?' . http_build_query(['token' => $token]);
+
+    Flight::render('auth/forgot-password', [
+      'email' => '',
+      'error' => '',
+      'success' => true,
+      'resetLink' => $resetLink,
+    ]);
+  }
+
+  public static function showResetPassword() {
+    $token = Flight::request()->query->token;
+    $token = is_string($token) ? $token : '';
+    $repository = new UserRepository(Flight::db());
+    $valid = self::isValidResetToken($token)
+      && $repository->findValidPasswordResetToken(hash('sha256', $token), time()) !== null;
+
+    Flight::render('auth/reset-password', [
+      'token' => $valid ? $token : '',
+      'errors' => ['new_password' => '', 'confirm_password' => ''],
+      'valid' => $valid,
+    ]);
+  }
+
+  public static function postResetPassword() {
+    csrf_check();
+
+    $request = Flight::request();
+    $token = $request->data->token;
+    $token = is_string($token) ? $token : '';
+    $repository = new UserRepository(Flight::db());
+    $tokenHash = self::isValidResetToken($token) ? hash('sha256', $token) : '';
+    $tokenExists = $tokenHash !== ''
+      && $repository->findValidPasswordResetToken($tokenHash, time()) !== null;
+
+    if (!$tokenExists) {
+      Flight::response()->status(400);
+      Flight::render('auth/reset-password', [
+        'token' => '',
+        'errors' => ['new_password' => '', 'confirm_password' => ''],
+        'valid' => false,
+      ]);
+      return;
+    }
+
+    $input = [
+      'new_password' => (string)$request->data->new_password,
+      'confirm_password' => (string)$request->data->confirm_password,
+    ];
+    $result = Validator::validatePasswordChange($input);
+    $errors = [
+      'new_password' => $result['errors']['new_password'],
+      'confirm_password' => $result['errors']['confirm_password'],
+    ];
+
+    if (!$result['ok']) {
+      Flight::response()->status(422);
+      Flight::render('auth/reset-password', [
+        'token' => $token,
+        'errors' => $errors,
+        'valid' => true,
+      ]);
+      return;
+    }
+
+    $passwordHash = password_hash($input['new_password'], PASSWORD_DEFAULT);
+    if (!is_string($passwordHash)) {
+      throw new RuntimeException('Impossible de chiffrer le nouveau mot de passe.');
+    }
+    if (!$repository->resetPasswordWithToken($tokenHash, $passwordHash, time())) {
+      Flight::response()->status(400);
+      Flight::render('auth/reset-password', [
+        'token' => '',
+        'errors' => ['new_password' => '', 'confirm_password' => ''],
+        'valid' => false,
+      ]);
+      return;
+    }
+
+    Flight::redirect('/login?motdepasse=1');
+  }
+
+  private static function isValidResetToken($token) {
+    return is_string($token) && preg_match('/^[a-f0-9]{64}$/D', $token) === 1;
   }
 
   public static function postLogin() {
