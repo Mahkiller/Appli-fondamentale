@@ -27,6 +27,11 @@ try {
     }
   }
 
+  $userColumns = $db->query('PRAGMA table_info(users)')->fetchAll(PDO::FETCH_COLUMN, 1);
+  if (!in_array('email_verified_at', $userColumns, true)) {
+    $db->exec('ALTER TABLE users ADD COLUMN email_verified_at TEXT');
+  }
+
   $productColumns = $db->query('PRAGMA table_info(products)')->fetchAll(PDO::FETCH_COLUMN, 1);
   if (!in_array('stock', $productColumns, true)) {
     $db->exec('ALTER TABLE products ADD COLUMN stock INTEGER NOT NULL DEFAULT 0 CHECK (stock >= 0)');

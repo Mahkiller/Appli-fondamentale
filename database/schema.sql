@@ -6,6 +6,7 @@ CREATE TABLE IF NOT EXISTS users (
   -- Le prénom identifie la personne ; le rôle définit ses permissions.
   prenom TEXT NOT NULL,
   email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  email_verified_at TEXT,
   password_hash TEXT NOT NULL,
   telephone TEXT NOT NULL,
   role TEXT NOT NULL DEFAULT 'utilisateur'

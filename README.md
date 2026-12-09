@@ -29,3 +29,4 @@ L’accueil des gestionnaires et administrateurs affiche les commandes, les comm
 L’accueil (`/`) et le catalogue des produits (`/produits`) sont consultables en visiteur, sans connexion. Les pages des clients et des commandes restent réservées aux utilisateurs connectés.
 Chaque utilisateur connecté peut modifier son propre nom, prénom et e-mail depuis `/profil`. Le rôle n’est ni affiché comme champ modifiable ni accepté par cette requête.
 Le mot de passe peut également être changé depuis cette page après vérification de l’ancien mot de passe.
+La table `users` comprend `email_verified_at`, une date nullable réservée au suivi de la vérification de l’adresse e-mail. Le flux de vérification et l’envoi de courriels ne sont pas encore activés.
