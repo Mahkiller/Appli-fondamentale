@@ -87,7 +87,7 @@ class AuthController {
     $user = current_user();
     $repository = new CatalogRepository(Flight::db());
     $products = $repository->featuredProducts(5);
-    $todayOrders = null;
+    $dashboardOrders = null;
     $todayRevenue = null;
     $dashboardPeriod = null;
 
@@ -121,17 +121,25 @@ class AuthController {
       $dashboardPeriod['date_from'] = $dateFrom;
       $dashboardPeriod['date_to'] = $dateTo;
 
-      $todayOrders = [
-        'count' => $dashboardPeriod['count'],
-        'rows' => $dashboardPeriod['rows'],
-      ];
+      $dashboardPage = filter_var($request->query->dashboard_page, FILTER_VALIDATE_INT);
+      $dashboardPage = $dashboardPage !== false && $dashboardPage > 0
+        ? $dashboardPage
+        : 1;
+      $dashboardOrders = $repository->list('commandes', [
+        'search' => '',
+        'contact' => '',
+        'category' => '',
+        'status' => '',
+        'date_from' => $dateFrom,
+        'date_to' => $dateTo,
+      ], 'date', 'desc', $dashboardPage, 5);
       $todayRevenue = $dashboardPeriod['revenue'];
     }
 
     Flight::render('home', [
       'user' => $user,
       'products' => $products,
-      'todayOrders' => $todayOrders,
+      'dashboardOrders' => $dashboardOrders,
       'todayRevenue' => $todayRevenue,
       'dashboardPeriod' => $dashboardPeriod,
     ]);
