@@ -19,6 +19,49 @@ class CatalogRepository {
     return $statement->fetchAll();
   }
 
+  public function todayOrders($date) {
+    $start = $date . ' 00:00:00';
+    $endDate = DateTime::createFromFormat('!Y-m-d', $date);
+    if (!$endDate) {
+      throw new InvalidArgumentException('La date du tableau de bord est invalide.');
+    }
+    $end = $endDate->modify('+1 day')->format('Y-m-d') . ' 00:00:00';
+
+    $countStatement = $this->pdo->prepare(
+      "SELECT COUNT(*)
+       FROM orders
+       WHERE deleted_at IS NULL
+         AND created_at >= :start
+         AND created_at < :end"
+    );
+    $countStatement->execute([
+      ':start' => $start,
+      ':end' => $end,
+    ]);
+
+    $ordersStatement = $this->pdo->prepare(
+      "SELECT o.id, c.nom AS customer_name, o.statut, o.created_at,
+              COALESCE(SUM(ol.quantite * ol.prix_unitaire), 0) AS montant_total
+       FROM orders o
+       JOIN customers c ON c.id = o.customer_id
+       LEFT JOIN order_lines ol ON ol.order_id = o.id
+       WHERE o.deleted_at IS NULL
+         AND o.created_at >= :start
+         AND o.created_at < :end
+       GROUP BY o.id, c.nom, o.statut, o.created_at
+       ORDER BY o.created_at DESC, o.id DESC"
+    );
+    $ordersStatement->execute([
+      ':start' => $start,
+      ':end' => $end,
+    ]);
+
+    return [
+      'count' => (int)$countStatement->fetchColumn(),
+      'rows' => $ordersStatement->fetchAll(),
+    ];
+  }
+
   public function categories() {
     return $this->pdo->query('SELECT id, nom FROM categories ORDER BY nom')->fetchAll();
   }

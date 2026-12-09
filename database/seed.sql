@@ -23,15 +23,37 @@ INSERT INTO products(category_id, nom, description, prix, stock) VALUES
 
 INSERT INTO customers(nom, telephone, adresse) VALUES
   ('Client comptoir', NULL, NULL),
-  ('Hery', '0320000000', 'Analakely');
+  ('Hery', '0320000000', 'Analakely'),
+  ('Nomena', '0331234567', 'Ambatonakanga'),
+  ('Toky', '0345678901', 'Isotry'),
+  ('Miora', '0387654321', 'Ankadifotsy'),
+  ('Fanja', NULL, 'Tsiadana');
 
 INSERT INTO orders(customer_id, user_id, statut, created_at) VALUES
   (2, 3, 'payee', '2026-12-08 10:00:00'),
   (2, 3, 'en_cours', '2026-12-08 11:00:00'),
-  (2, 3, 'annulee', '2026-12-07 14:30:00');
+  (2, 3, 'annulee', '2026-12-07 14:30:00'),
+  (3, 3, 'payee', '2026-12-09 08:15:00'),
+  (4, 2, 'en_cours', '2026-12-09 09:05:00'),
+  (5, 3, 'payee', '2026-12-09 09:35:00'),
+  (6, 2, 'en_cours', '2026-12-09 10:10:00'),
+  (2, 3, 'annulee', '2026-12-09 10:25:00'),
+  (3, 2, 'payee', '2026-12-06 12:20:00');
 
 INSERT INTO order_lines(order_id, product_id, quantite, prix_unitaire) VALUES
   (1, 1, 2, 6000),
   (1, 9, 2, 500),
   (2, 4, 1, 5000),
-  (3, 2, 1, 7000);
+  (3, 2, 1, 7000),
+  (4, 2, 2, 7000),
+  (4, 10, 3, 1000),
+  (5, 6, 1, 8000),
+  (5, 8, 2, 2000),
+  (6, 5, 2, 6500),
+  (6, 11, 2, 2500),
+  (7, 3, 1, 7500),
+  (7, 9, 2, 500),
+  (8, 1, 2, 6000),
+  (8, 7, 3, 1500),
+  (9, 4, 2, 5000),
+  (9, 10, 2, 1000);

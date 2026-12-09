@@ -85,8 +85,19 @@ class AuthController {
 
   public static function home() {
     $user = current_user();
-    $products = (new CatalogRepository(Flight::db()))->featuredProducts(5);
-    Flight::render('home', ['user' => $user, 'products' => $products]);
+    $repository = new CatalogRepository(Flight::db());
+    $products = $repository->featuredProducts(5);
+    $todayOrders = null;
+
+    if ($user && in_array($user['role'], ['gestionnaire', 'administrateur'], true)) {
+      $todayOrders = $repository->todayOrders(date('Y-m-d'));
+    }
+
+    Flight::render('home', [
+      'user' => $user,
+      'products' => $products,
+      'todayOrders' => $todayOrders,
+    ]);
   }
 
   public static function users() {
