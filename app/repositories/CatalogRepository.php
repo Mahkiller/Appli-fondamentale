@@ -151,6 +151,81 @@ class CatalogRepository {
     ];
   }
 
+  public function revenueTrend($dateFrom, $dateTo) {
+    $from = DateTimeImmutable::createFromFormat('!Y-m-d', $dateFrom);
+    $to = DateTimeImmutable::createFromFormat('!Y-m-d', $dateTo);
+    if (!$from || !$to || $from > $to) {
+      throw new InvalidArgumentException('La période du graphique est invalide.');
+    }
+
+    $days = (int)$from->diff($to)->days;
+    if ($days === 0) {
+      $granularity = 'hour';
+      $keyExpression = "strftime('%H', o.created_at)";
+    } elseif ($days < 31) {
+      $granularity = 'day';
+      $keyExpression = "strftime('%Y-%m-%d', o.created_at)";
+    } else {
+      $granularity = 'month';
+      $keyExpression = "strftime('%Y-%m', o.created_at)";
+    }
+
+    $statement = $this->pdo->prepare(
+      "SELECT " . $keyExpression . " AS period_key,
+              SUM(ol.quantite * ol.prix_unitaire) AS revenue
+       FROM orders o
+       JOIN order_lines ol ON ol.order_id = o.id
+       WHERE o.deleted_at IS NULL
+         AND o.statut = 'payee'
+         AND o.created_at >= :start
+         AND o.created_at < :end
+       GROUP BY period_key
+       ORDER BY period_key"
+    );
+    $statement->execute([
+      ':start' => $dateFrom . ' 00:00:00',
+      ':end' => $to->modify('+1 day')->format('Y-m-d') . ' 00:00:00',
+    ]);
+
+    $revenues = [];
+    foreach ($statement->fetchAll() as $row) {
+      $revenues[$row['period_key']] = (int)$row['revenue'];
+    }
+
+    $points = [];
+    if ($granularity === 'hour') {
+      for ($hour = 0; $hour < 24; $hour++) {
+        $key = sprintf('%02d', $hour);
+        $points[] = [
+          'label' => $key . ' h',
+          'revenue' => $revenues[$key] ?? 0,
+        ];
+      }
+    } elseif ($granularity === 'day') {
+      for ($day = $from; $day <= $to; $day = $day->modify('+1 day')) {
+        $key = $day->format('Y-m-d');
+        $points[] = [
+          'label' => $day->format('d/m'),
+          'revenue' => $revenues[$key] ?? 0,
+        ];
+      }
+    } else {
+      $lastMonth = $to->modify('first day of this month');
+      for ($month = $from->modify('first day of this month'); $month <= $lastMonth; $month = $month->modify('+1 month')) {
+        $key = $month->format('Y-m');
+        $points[] = [
+          'label' => $month->format('m/Y'),
+          'revenue' => $revenues[$key] ?? 0,
+        ];
+      }
+    }
+
+    return [
+      'granularity' => $granularity,
+      'points' => $points,
+    ];
+  }
+
   public function categories() {
     return $this->pdo->query('SELECT id, nom FROM categories ORDER BY nom')->fetchAll();
   }

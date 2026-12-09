@@ -116,6 +116,7 @@ class AuthController {
       }
 
       $dashboardPeriod = $repository->dashboardPeriod($dateFrom, $dateTo);
+      $dashboardPeriod['trend'] = $repository->revenueTrend($dateFrom, $dateTo);
       $dashboardPeriod['period'] = $period;
       $dashboardPeriod['date_from'] = $dateFrom;
       $dashboardPeriod['date_to'] = $dateTo;
