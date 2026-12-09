@@ -30,6 +30,212 @@ class CatalogRepository {
     return $statement->fetchAll();
   }
 
+  public function todayOrders($date) {
+    $start = $date . ' 00:00:00';
+    $endDate = DateTime::createFromFormat('!Y-m-d', $date);
+    if (!$endDate) {
+      throw new InvalidArgumentException('La date du tableau de bord est invalide.');
+    }
+    $end = $endDate->modify('+1 day')->format('Y-m-d') . ' 00:00:00';
+
+    $countStatement = $this->pdo->prepare(
+      "SELECT COUNT(DISTINCT o.id)
+       FROM orders o
+       JOIN customers c ON c.id = o.customer_id
+       JOIN users u ON u.id = o.user_id
+       LEFT JOIN order_lines ol ON ol.order_id = o.id
+       WHERE o.deleted_at IS NULL
+         AND o.created_at >= :start
+         AND o.created_at < :end"
+    );
+    $countStatement->execute([
+      ':start' => $start,
+      ':end' => $end,
+    ]);
+
+    $ordersStatement = $this->pdo->prepare(
+      "SELECT o.id, c.nom AS customer_name, o.statut, o.created_at,
+              COALESCE(SUM(ol.quantite * ol.prix_unitaire), 0) AS montant_total
+       FROM orders o
+       JOIN customers c ON c.id = o.customer_id
+      JOIN users u ON u.id = o.user_id
+       LEFT JOIN order_lines ol ON ol.order_id = o.id
+       WHERE o.deleted_at IS NULL
+         AND o.created_at >= :start
+         AND o.created_at < :end
+       GROUP BY o.id, c.nom, o.statut, o.created_at
+       ORDER BY o.created_at DESC, o.id DESC"
+    );
+    $ordersStatement->execute([
+      ':start' => $start,
+      ':end' => $end,
+    ]);
+
+    return [
+      'count' => (int)$countStatement->fetchColumn(),
+      'rows' => $ordersStatement->fetchAll(),
+    ];
+  }
+
+  public function todayRevenue($date) {
+    $start = $date . ' 00:00:00';
+    $endDate = DateTime::createFromFormat('!Y-m-d', $date);
+    if (!$endDate) {
+      throw new InvalidArgumentException('La date du chiffre d’affaires est invalide.');
+    }
+    $end = $endDate->modify('+1 day')->format('Y-m-d') . ' 00:00:00';
+
+    $statement = $this->pdo->prepare(
+      "SELECT COALESCE(SUM(ol.quantite * ol.prix_unitaire), 0)
+       FROM orders o
+       JOIN order_lines ol ON ol.order_id = o.id
+       WHERE o.deleted_at IS NULL
+         AND o.statut = 'payee'
+         AND o.created_at >= :start
+         AND o.created_at < :end"
+    );
+    $statement->execute([
+      ':start' => $start,
+      ':end' => $end,
+    ]);
+
+    return (int)$statement->fetchColumn();
+  }
+
+  public function dashboardPeriod($dateFrom, $dateTo) {
+    $start = $dateFrom . ' 00:00:00';
+    $endDate = DateTime::createFromFormat('!Y-m-d', $dateTo);
+    $errors = DateTime::getLastErrors();
+    if (
+      !$endDate
+      || ($errors !== false && ($errors['warning_count'] > 0 || $errors['error_count'] > 0))
+    ) {
+      throw new InvalidArgumentException('La période du tableau de bord est invalide.');
+    }
+    $end = $endDate->modify('+1 day')->format('Y-m-d') . ' 00:00:00';
+
+    $countStatement = $this->pdo->prepare(
+      "SELECT COUNT(DISTINCT o.id)
+       FROM orders o
+       JOIN customers c ON c.id = o.customer_id
+       JOIN users u ON u.id = o.user_id
+       LEFT JOIN order_lines ol ON ol.order_id = o.id
+       WHERE o.deleted_at IS NULL
+         AND o.created_at >= :start
+         AND o.created_at < :end"
+    );
+    $countStatement->execute([':start' => $start, ':end' => $end]);
+
+    $pendingStatement = $this->pdo->prepare(
+      "SELECT COUNT(DISTINCT o.id)
+       FROM orders o
+       JOIN customers c ON c.id = o.customer_id
+       JOIN users u ON u.id = o.user_id
+       LEFT JOIN order_lines ol ON ol.order_id = o.id
+       WHERE o.deleted_at IS NULL
+         AND o.statut = 'en_cours'
+         AND o.created_at >= :start
+         AND o.created_at < :end"
+    );
+    $pendingStatement->execute([':start' => $start, ':end' => $end]);
+
+    $revenueStatement = $this->pdo->prepare(
+      "SELECT COALESCE(SUM(ol.quantite * ol.prix_unitaire), 0)
+       FROM orders o
+       JOIN customers c ON c.id = o.customer_id
+       JOIN users u ON u.id = o.user_id
+       LEFT JOIN order_lines ol ON ol.order_id = o.id
+       WHERE o.deleted_at IS NULL
+         AND o.statut = 'payee'
+         AND o.created_at >= :start
+         AND o.created_at < :end"
+    );
+    $revenueStatement->execute([':start' => $start, ':end' => $end]);
+
+    return [
+      'count' => (int)$countStatement->fetchColumn(),
+      'pending' => (int)$pendingStatement->fetchColumn(),
+      'revenue' => (int)$revenueStatement->fetchColumn(),
+    ];
+  }
+
+  public function revenueTrend($dateFrom, $dateTo) {
+    $from = DateTimeImmutable::createFromFormat('!Y-m-d', $dateFrom);
+    $to = DateTimeImmutable::createFromFormat('!Y-m-d', $dateTo);
+    if (!$from || !$to || $from > $to) {
+      throw new InvalidArgumentException('La période du graphique est invalide.');
+    }
+
+    $days = (int)$from->diff($to)->days;
+    if ($days === 0) {
+      $granularity = 'hour';
+      $keyExpression = "strftime('%H', o.created_at)";
+    } elseif ($days < 31) {
+      $granularity = 'day';
+      $keyExpression = "strftime('%Y-%m-%d', o.created_at)";
+    } else {
+      $granularity = 'month';
+      $keyExpression = "strftime('%Y-%m', o.created_at)";
+    }
+
+    $statement = $this->pdo->prepare(
+      "SELECT " . $keyExpression . " AS period_key,
+              SUM(ol.quantite * ol.prix_unitaire) AS revenue
+       FROM orders o
+       JOIN order_lines ol ON ol.order_id = o.id
+       JOIN customers c ON c.id = o.customer_id
+       JOIN users u ON u.id = o.user_id
+       WHERE o.deleted_at IS NULL
+         AND o.statut = 'payee'
+         AND o.created_at >= :start
+         AND o.created_at < :end
+       GROUP BY period_key
+       ORDER BY period_key"
+    );
+    $statement->execute([
+      ':start' => $dateFrom . ' 00:00:00',
+      ':end' => $to->modify('+1 day')->format('Y-m-d') . ' 00:00:00',
+    ]);
+
+    $revenues = [];
+    foreach ($statement->fetchAll() as $row) {
+      $revenues[$row['period_key']] = (int)$row['revenue'];
+    }
+
+    $points = [];
+    if ($granularity === 'hour') {
+      for ($hour = 0; $hour < 24; $hour++) {
+        $key = sprintf('%02d', $hour);
+        $points[] = [
+          'label' => $key . ' h',
+          'revenue' => $revenues[$key] ?? 0,
+        ];
+      }
+    } elseif ($granularity === 'day') {
+      for ($day = $from; $day <= $to; $day = $day->modify('+1 day')) {
+        $key = $day->format('Y-m-d');
+        $points[] = [
+          'label' => $day->format('d/m'),
+          'revenue' => $revenues[$key] ?? 0,
+        ];
+      }
+    } else {
+      $lastMonth = $to->modify('first day of this month');
+      for ($month = $from->modify('first day of this month'); $month <= $lastMonth; $month = $month->modify('+1 month')) {
+        $key = $month->format('Y-m');
+        $points[] = [
+          'label' => $month->format('m/Y'),
+          'revenue' => $revenues[$key] ?? 0,
+        ];
+      }
+    }
+
+    return [
+      'granularity' => $granularity,
+      'points' => $points,
+    ];
+  }
+
   public function categories() {
     return $this->pdo->query('SELECT id, nom FROM categories ORDER BY nom')->fetchAll();
   }

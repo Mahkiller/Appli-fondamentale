@@ -24,5 +24,6 @@ Si une adresse ne correspond à aucune route, l’application renvoie le statut 
 
 Les listes proposent une recherche, un filtre adapté aux données, un tri par colonne et une pagination.
 Les commandes sont enregistrées avec leur statut et leur date de création. La liste des commandes peut être filtrée par statut et par période; les données de démonstration de `database/seed.sql` couvrent plusieurs statuts et dates.
+L’accueil des gestionnaires et administrateurs affiche les commandes, les commandes en attente et le chiffre d’affaires des ventes payées pour la période choisie. Le graphique présente les ventes par heure pour une journée, par jour pour une courte période et par mois pour les périodes plus longues.
 
 L’accueil (`/`) et le catalogue des produits (`/produits`) sont consultables en visiteur, sans connexion. Les pages des clients et des commandes restent réservées aux utilisateurs connectés.

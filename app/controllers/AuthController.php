@@ -85,8 +85,86 @@ class AuthController {
 
   public static function home() {
     $user = current_user();
-    $products = (new CatalogRepository(Flight::db()))->featuredProducts(5);
-    Flight::render('home', ['user' => $user, 'products' => $products]);
+    $repository = new CatalogRepository(Flight::db());
+    $products = $repository->featuredProducts(5);
+    $dashboardOrders = null;
+    $todayRevenue = null;
+    $dashboardPeriod = null;
+
+    if ($user && in_array($user['role'], ['gestionnaire', 'administrateur'], true)) {
+      $request = Flight::request();
+      $period = self::dashboardPeriodName((string)$request->query->period);
+      $dateFrom = self::validDashboardDate((string)$request->query->date_from);
+      $dateTo = self::validDashboardDate((string)$request->query->date_to);
+
+      $today = new DateTimeImmutable('today');
+      if ($period === 'week') {
+        $dateFrom = $today->modify('monday this week')->format('Y-m-d');
+        $dateTo = $today->format('Y-m-d');
+      } elseif ($period === 'month') {
+        $dateFrom = $today->format('Y-m-01');
+        $dateTo = $today->format('Y-m-d');
+      } elseif ($period === 'custom') {
+        if ($dateFrom === '' || $dateTo === '' || $dateFrom > $dateTo) {
+          $dateFrom = $today->format('Y-m-d');
+          $dateTo = $today->format('Y-m-d');
+        }
+      } else {
+        $period = 'today';
+        $dateFrom = $today->format('Y-m-d');
+        $dateTo = $today->format('Y-m-d');
+      }
+
+      $dashboardPeriod = $repository->dashboardPeriod($dateFrom, $dateTo);
+      $dashboardPeriod['trend'] = $repository->revenueTrend($dateFrom, $dateTo);
+      $dashboardPeriod['period'] = $period;
+      $dashboardPeriod['date_from'] = $dateFrom;
+      $dashboardPeriod['date_to'] = $dateTo;
+
+      $dashboardPage = filter_var($request->query->dashboard_page, FILTER_VALIDATE_INT);
+      $dashboardPage = $dashboardPage !== false && $dashboardPage > 0
+        ? $dashboardPage
+        : 1;
+      $dashboardOrders = $repository->list('commandes', [
+        'search' => '',
+        'contact' => '',
+        'category' => '',
+        'status' => '',
+        'date_from' => $dateFrom,
+        'date_to' => $dateTo,
+      ], 'date', 'desc', $dashboardPage, 5);
+      $todayRevenue = $dashboardPeriod['revenue'];
+    }
+
+    Flight::render('home', [
+      'user' => $user,
+      'products' => $products,
+      'dashboardOrders' => $dashboardOrders,
+      'todayRevenue' => $todayRevenue,
+      'dashboardPeriod' => $dashboardPeriod,
+    ]);
+  }
+
+  private static function dashboardPeriodName($period) {
+    return in_array($period, ['today', 'week', 'month', 'custom'], true)
+      ? $period
+      : 'today';
+  }
+
+  private static function validDashboardDate($value) {
+    if (!is_string($value) || $value === '') {
+      return '';
+    }
+    $date = DateTime::createFromFormat('!Y-m-d', $value);
+    $errors = DateTime::getLastErrors();
+    if (
+      !$date
+      || ($errors !== false && ($errors['warning_count'] > 0 || $errors['error_count'] > 0))
+      || $date->format('Y-m-d') !== $value
+    ) {
+      return '';
+    }
+    return $value;
   }
 
   public static function users() {
