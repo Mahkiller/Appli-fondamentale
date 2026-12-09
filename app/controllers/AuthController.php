@@ -89,11 +89,42 @@ class AuthController {
     $products = $repository->featuredProducts(5);
     $todayOrders = null;
     $todayRevenue = null;
+    $dashboardPeriod = null;
 
     if ($user && in_array($user['role'], ['gestionnaire', 'administrateur'], true)) {
-      $todayDate = date('Y-m-d');
-      $todayOrders = $repository->todayOrders($todayDate);
-      $todayRevenue = $repository->todayRevenue($todayDate);
+      $request = Flight::request();
+      $period = self::dashboardPeriodName((string)$request->query->period);
+      $dateFrom = self::validDashboardDate((string)$request->query->date_from);
+      $dateTo = self::validDashboardDate((string)$request->query->date_to);
+
+      $today = new DateTimeImmutable('today');
+      if ($period === 'week') {
+        $dateFrom = $today->modify('monday this week')->format('Y-m-d');
+        $dateTo = $today->format('Y-m-d');
+      } elseif ($period === 'month') {
+        $dateFrom = $today->format('Y-m-01');
+        $dateTo = $today->format('Y-m-d');
+      } elseif ($period === 'custom') {
+        if ($dateFrom === '' || $dateTo === '' || $dateFrom > $dateTo) {
+          $dateFrom = $today->format('Y-m-d');
+          $dateTo = $today->format('Y-m-d');
+        }
+      } else {
+        $period = 'today';
+        $dateFrom = $today->format('Y-m-d');
+        $dateTo = $today->format('Y-m-d');
+      }
+
+      $dashboardPeriod = $repository->dashboardPeriod($dateFrom, $dateTo);
+      $dashboardPeriod['period'] = $period;
+      $dashboardPeriod['date_from'] = $dateFrom;
+      $dashboardPeriod['date_to'] = $dateTo;
+
+      $todayOrders = [
+        'count' => $dashboardPeriod['count'],
+        'rows' => $dashboardPeriod['rows'],
+      ];
+      $todayRevenue = $dashboardPeriod['revenue'];
     }
 
     Flight::render('home', [
@@ -101,7 +132,30 @@ class AuthController {
       'products' => $products,
       'todayOrders' => $todayOrders,
       'todayRevenue' => $todayRevenue,
+      'dashboardPeriod' => $dashboardPeriod,
     ]);
+  }
+
+  private static function dashboardPeriodName($period) {
+    return in_array($period, ['today', 'week', 'month', 'custom'], true)
+      ? $period
+      : 'today';
+  }
+
+  private static function validDashboardDate($value) {
+    if (!is_string($value) || $value === '') {
+      return '';
+    }
+    $date = DateTime::createFromFormat('!Y-m-d', $value);
+    $errors = DateTime::getLastErrors();
+    if (
+      !$date
+      || ($errors !== false && ($errors['warning_count'] > 0 || $errors['error_count'] > 0))
+      || $date->format('Y-m-d') !== $value
+    ) {
+      return '';
+    }
+    return $value;
   }
 
   public static function users() {

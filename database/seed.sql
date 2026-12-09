@@ -38,7 +38,10 @@ INSERT INTO orders(customer_id, user_id, statut, created_at) VALUES
   (5, 3, 'payee', '2026-12-09 09:35:00'),
   (6, 2, 'en_cours', '2026-12-09 10:10:00'),
   (2, 3, 'annulee', '2026-12-09 10:25:00'),
-  (3, 2, 'payee', '2026-12-06 12:20:00');
+  (3, 2, 'payee', '2026-12-06 12:20:00'),
+  (4, 3, 'en_cours', '2026-12-08 08:40:00'),
+  (5, 2, 'en_cours', '2026-12-05 14:15:00'),
+  (6, 3, 'payee', '2026-11-28 11:30:00');
 
 INSERT INTO order_lines(order_id, product_id, quantite, prix_unitaire) VALUES
   (1, 1, 2, 6000),
@@ -56,4 +59,10 @@ INSERT INTO order_lines(order_id, product_id, quantite, prix_unitaire) VALUES
   (8, 1, 2, 6000),
   (8, 7, 3, 1500),
   (9, 4, 2, 5000),
-  (9, 10, 2, 1000);
+  (9, 10, 2, 1000),
+  (10, 3, 2, 6500),
+  (10, 9, 1, 500),
+  (11, 5, 1, 6500),
+  (11, 11, 1, 2500),
+  (12, 7, 4, 1500),
+  (12, 2, 1, 7000);

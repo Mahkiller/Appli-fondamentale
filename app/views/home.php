@@ -33,26 +33,62 @@
     <section class="mt-4" aria-labelledby="today-orders-title">
       <div class="d-flex justify-content-between align-items-center mb-3">
         <h2 id="today-orders-title" class="h5 mb-0">Tableau de bord</h2>
-        <a href="/commandes?date_from=<?= e(date('Y-m-d')) ?>&amp;date_to=<?= e(date('Y-m-d')) ?>">Voir toutes les commandes</a>
+        <a href="/commandes?date_from=<?= e($dashboardPeriod['date_from']) ?>&amp;date_to=<?= e($dashboardPeriod['date_to']) ?>">Voir toutes les commandes</a>
       </div>
 
+      <form method="get" action="/" class="card card-body mb-3">
+        <div class="row g-3 align-items-end">
+          <div class="col-md-4">
+            <label for="dashboard-period" class="form-label">Choix de la période</label>
+            <select id="dashboard-period" name="period" class="form-select">
+              <option value="today" <?= $dashboardPeriod['period'] === 'today' ? 'selected' : '' ?>>Aujourd’hui</option>
+              <option value="week" <?= $dashboardPeriod['period'] === 'week' ? 'selected' : '' ?>>Cette semaine</option>
+              <option value="month" <?= $dashboardPeriod['period'] === 'month' ? 'selected' : '' ?>>Ce mois</option>
+              <option value="custom" <?= $dashboardPeriod['period'] === 'custom' ? 'selected' : '' ?>>Période personnalisée</option>
+            </select>
+          </div>
+          <div class="col-md-3">
+            <label for="dashboard-date-from" class="form-label">Du</label>
+            <input id="dashboard-date-from" name="date_from" type="date" class="form-control" value="<?= e($dashboardPeriod['date_from']) ?>">
+          </div>
+          <div class="col-md-3">
+            <label for="dashboard-date-to" class="form-label">Au</label>
+            <input id="dashboard-date-to" name="date_to" type="date" class="form-control" value="<?= e($dashboardPeriod['date_to']) ?>">
+          </div>
+          <div class="col-md-2">
+            <button class="btn btn-primary w-100" type="submit">Afficher</button>
+          </div>
+        </div>
+      </form>
+
       <div class="row g-3 mb-3">
-        <div class="col-md-6">
+        <div class="col-md-4">
           <div class="card border-primary h-100">
             <div class="card-body d-flex justify-content-between align-items-center">
               <div>
-                <h3 class="h6 text-muted mb-1">Commandes du jour</h3>
+                <h3 class="h6 text-muted mb-1">Commandes</h3>
                 <p class="h2 mb-0"><?= e($todayOrders['count']) ?></p>
               </div>
-              <span class="badge bg-primary rounded-pill"><?= e(date('d/m/Y')) ?></span>
+              <span class="badge bg-primary rounded-pill"><?= e(date('d/m/Y', strtotime($dashboardPeriod['date_from']))) ?></span>
             </div>
           </div>
         </div>
-        <div class="col-md-6">
+        <div class="col-md-4">
+          <div class="card border-warning h-100">
+            <div class="card-body d-flex justify-content-between align-items-center">
+              <div>
+                <h3 class="h6 text-muted mb-1">Commandes en attente</h3>
+                <p class="h2 mb-0"><?= e($dashboardPeriod['pending']) ?></p>
+              </div>
+              <span class="badge bg-warning text-dark rounded-pill">En cours</span>
+            </div>
+          </div>
+        </div>
+        <div class="col-md-4">
           <div class="card border-success h-100">
             <div class="card-body d-flex justify-content-between align-items-center">
               <div>
-                <h3 class="h6 text-muted mb-1">Chiffre d’affaires du jour</h3>
+                <h3 class="h6 text-muted mb-1">Chiffre d’affaires de la période</h3>
                 <p class="h2 mb-0"><?= e(number_format((float)$todayRevenue, 0, ',', ' ')) ?> Ar</p>
               </div>
               <span class="badge bg-success rounded-pill">Payées</span>
@@ -87,7 +123,7 @@
           </table>
         </div>
       <?php else: ?>
-        <div class="alert alert-light border mb-0" role="status">Aucune commande n’a été enregistrée aujourd’hui.</div>
+        <div class="alert alert-light border mb-0" role="status">Aucune commande n’a été enregistrée pour cette période.</div>
       <?php endif; ?>
     </section>
   <?php endif; ?>
