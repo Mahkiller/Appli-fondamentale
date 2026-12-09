@@ -88,15 +88,19 @@ class AuthController {
     $repository = new CatalogRepository(Flight::db());
     $products = $repository->featuredProducts(5);
     $todayOrders = null;
+    $todayRevenue = null;
 
     if ($user && in_array($user['role'], ['gestionnaire', 'administrateur'], true)) {
-      $todayOrders = $repository->todayOrders(date('Y-m-d'));
+      $todayDate = date('Y-m-d');
+      $todayOrders = $repository->todayOrders($todayDate);
+      $todayRevenue = $repository->todayRevenue($todayDate);
     }
 
     Flight::render('home', [
       'user' => $user,
       'products' => $products,
       'todayOrders' => $todayOrders,
+      'todayRevenue' => $todayRevenue,
     ]);
   }
 

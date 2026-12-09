@@ -36,13 +36,28 @@
         <a href="/commandes?date_from=<?= e(date('Y-m-d')) ?>&amp;date_to=<?= e(date('Y-m-d')) ?>">Voir toutes les commandes</a>
       </div>
 
-      <div class="card border-primary mb-3">
-        <div class="card-body d-flex justify-content-between align-items-center">
-          <div>
-            <h3 class="h6 text-muted mb-1">Commandes du jour</h3>
-            <p class="h2 mb-0"><?= e($todayOrders['count']) ?></p>
+      <div class="row g-3 mb-3">
+        <div class="col-md-6">
+          <div class="card border-primary h-100">
+            <div class="card-body d-flex justify-content-between align-items-center">
+              <div>
+                <h3 class="h6 text-muted mb-1">Commandes du jour</h3>
+                <p class="h2 mb-0"><?= e($todayOrders['count']) ?></p>
+              </div>
+              <span class="badge bg-primary rounded-pill"><?= e(date('d/m/Y')) ?></span>
+            </div>
           </div>
-          <span class="badge bg-primary rounded-pill"><?= e(date('d/m/Y')) ?></span>
+        </div>
+        <div class="col-md-6">
+          <div class="card border-success h-100">
+            <div class="card-body d-flex justify-content-between align-items-center">
+              <div>
+                <h3 class="h6 text-muted mb-1">Chiffre d’affaires du jour</h3>
+                <p class="h2 mb-0"><?= e(number_format((float)$todayRevenue, 0, ',', ' ')) ?> Ar</p>
+              </div>
+              <span class="badge bg-success rounded-pill">Payées</span>
+            </div>
+          </div>
         </div>
       </div>
 

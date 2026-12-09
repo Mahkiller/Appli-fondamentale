@@ -62,6 +62,31 @@ class CatalogRepository {
     ];
   }
 
+  public function todayRevenue($date) {
+    $start = $date . ' 00:00:00';
+    $endDate = DateTime::createFromFormat('!Y-m-d', $date);
+    if (!$endDate) {
+      throw new InvalidArgumentException('La date du chiffre d’affaires est invalide.');
+    }
+    $end = $endDate->modify('+1 day')->format('Y-m-d') . ' 00:00:00';
+
+    $statement = $this->pdo->prepare(
+      "SELECT COALESCE(SUM(ol.quantite * ol.prix_unitaire), 0)
+       FROM orders o
+       JOIN order_lines ol ON ol.order_id = o.id
+       WHERE o.deleted_at IS NULL
+         AND o.statut = 'payee'
+         AND o.created_at >= :start
+         AND o.created_at < :end"
+    );
+    $statement->execute([
+      ':start' => $start,
+      ':end' => $end,
+    ]);
+
+    return (int)$statement->fetchColumn();
+  }
+
   public function categories() {
     return $this->pdo->query('SELECT id, nom FROM categories ORDER BY nom')->fetchAll();
   }
