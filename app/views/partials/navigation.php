@@ -14,10 +14,13 @@
           </li>
           <?php if (in_array($user['role'], ['gestionnaire', 'administrateur'], true)): ?>
             <li class="nav-item">
-              <a class="nav-link <?= ($activePath ?? '') === '/admin/archive' ? 'active' : '' ?>" <?= ($activePath ?? '') === '/admin/archive' ? 'aria-current="page"' : '' ?> href="/admin/archive">Archives</a>
+              <a class="nav-link <?= in_array(($activePath ?? ''), ['/corbeille', '/admin/archive'], true) ? 'active' : '' ?>" <?= in_array(($activePath ?? ''), ['/corbeille', '/admin/archive'], true) ? 'aria-current="page"' : '' ?> href="/corbeille">Corbeille</a>
             </li>
           <?php endif; ?>
           <?php if ($user['role'] === 'administrateur'): ?>
+            <li class="nav-item">
+              <a class="nav-link <?= ($activePath ?? '') === '/admin/journal' ? 'active' : '' ?>" <?= ($activePath ?? '') === '/admin/journal' ? 'aria-current="page"' : '' ?> href="/admin/journal">Journal</a>
+            </li>
             <li class="nav-item">
               <a class="nav-link <?= ($activePath ?? '') === '/admin/users' ? 'active' : '' ?>" <?= ($activePath ?? '') === '/admin/users' ? 'aria-current="page"' : '' ?> href="/admin/users">Gestion des rôles</a>
             </li>

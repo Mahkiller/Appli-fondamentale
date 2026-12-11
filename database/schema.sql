@@ -63,3 +63,12 @@ CREATE TABLE IF NOT EXISTS deleted_records (
   deleted_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS idx_deleted_records_deleted_at ON deleted_records(deleted_at);
+CREATE TABLE IF NOT EXISTS action_logs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  action TEXT NOT NULL CHECK (action IN ('restauration','suppression_definitive')),
+  entity_type TEXT NOT NULL CHECK (entity_type IN ('clients','produits','commandes')),
+  entity_id INTEGER NOT NULL,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_action_logs_created_at ON action_logs(created_at);

@@ -497,16 +497,37 @@ class CatalogRepository {
 
   public function deletedRecords() {
     $records = $this->pdo->query(
-      "SELECT d.id, d.entity_type, d.entity_id, d.snapshot_json, d.deleted_at,
-              u.prenom || ' ' || u.nom AS deleted_by_name
-       FROM deleted_records d
-       LEFT JOIN users u ON u.id = d.deleted_by
-       ORDER BY d.deleted_at DESC, d.id DESC"
+      "SELECT 'clients' AS entity_type, c.id AS entity_id, c.deleted_at,
+              (SELECT d.snapshot_json FROM deleted_records d
+               WHERE d.entity_type = 'clients' AND d.entity_id = c.id ORDER BY d.id DESC LIMIT 1) AS snapshot_json,
+              (SELECT u.prenom || ' ' || u.nom FROM deleted_records d
+               LEFT JOIN users u ON u.id = d.deleted_by
+               WHERE d.entity_type = 'clients' AND d.entity_id = c.id ORDER BY d.id DESC LIMIT 1) AS deleted_by_name
+       FROM customers c WHERE c.deleted_at IS NOT NULL
+       UNION ALL
+       SELECT 'produits', p.id, p.deleted_at,
+              (SELECT d.snapshot_json FROM deleted_records d
+               WHERE d.entity_type = 'produits' AND d.entity_id = p.id ORDER BY d.id DESC LIMIT 1),
+              (SELECT u.prenom || ' ' || u.nom FROM deleted_records d
+               LEFT JOIN users u ON u.id = d.deleted_by
+               WHERE d.entity_type = 'produits' AND d.entity_id = p.id ORDER BY d.id DESC LIMIT 1)
+       FROM products p WHERE p.deleted_at IS NOT NULL
+       UNION ALL
+       SELECT 'commandes', o.id, o.deleted_at,
+              (SELECT d.snapshot_json FROM deleted_records d
+               WHERE d.entity_type = 'commandes' AND d.entity_id = o.id ORDER BY d.id DESC LIMIT 1),
+              (SELECT u.prenom || ' ' || u.nom FROM deleted_records d
+               LEFT JOIN users u ON u.id = d.deleted_by
+               WHERE d.entity_type = 'commandes' AND d.entity_id = o.id ORDER BY d.id DESC LIMIT 1)
+       FROM orders o WHERE o.deleted_at IS NOT NULL
+       ORDER BY deleted_at DESC, entity_id DESC"
     )->fetchAll();
 
     foreach ($records as &$record) {
-      $record['snapshot'] = json_decode($record['snapshot_json'], true);
-      if (!is_array($record['snapshot'])) {
+      $record['snapshot'] = $record['snapshot_json'] === null
+        ? null
+        : json_decode($record['snapshot_json'], true);
+      if ($record['snapshot_json'] !== null && !is_array($record['snapshot'])) {
         throw new RuntimeException('Une archive contient des données JSON invalides.');
       }
       unset($record['snapshot_json']);
@@ -514,6 +535,118 @@ class CatalogRepository {
     unset($record);
 
     return $records;
+  }
+
+  public function restore($type, $id, $userId) {
+    $tables = ['clients' => 'customers', 'produits' => 'products', 'commandes' => 'orders'];
+    if (!isset($tables[$type])) {
+      throw new InvalidArgumentException('Type de restauration inconnu.');
+    }
+
+    $this->pdo->beginTransaction();
+    try {
+      $statement = $this->pdo->prepare(
+        'UPDATE ' . $tables[$type] . ' SET deleted_at = NULL
+         WHERE id = :id AND deleted_at IS NOT NULL'
+      );
+      $statement->execute([':id' => (int)$id]);
+      if ($statement->rowCount() !== 1) {
+        $this->pdo->rollBack();
+        return false;
+      }
+
+      $this->recordAction('restauration', $type, $id, $userId);
+      $this->pdo->commit();
+      return true;
+    } catch (Throwable $error) {
+      if ($this->pdo->inTransaction()) {
+        $this->pdo->rollBack();
+      }
+      throw $error;
+    }
+  }
+
+  public function permanentlyDelete($type, $id, $userId) {
+    $tables = ['clients' => 'customers', 'produits' => 'products', 'commandes' => 'orders'];
+    $references = [
+      'clients' => ['table' => 'orders', 'column' => 'customer_id'],
+      'produits' => ['table' => 'order_lines', 'column' => 'product_id'],
+    ];
+    if (!isset($tables[$type])) {
+      throw new InvalidArgumentException('Type de suppression définitive inconnu.');
+    }
+
+    $this->pdo->beginTransaction();
+    try {
+      $exists = $this->pdo->prepare(
+        'SELECT 1 FROM ' . $tables[$type] . ' WHERE id = :id AND deleted_at IS NOT NULL'
+      );
+      $exists->execute([':id' => (int)$id]);
+      if (!$exists->fetchColumn()) {
+        $this->pdo->rollBack();
+        return 'not_found';
+      }
+
+      if (isset($references[$type])) {
+        $reference = $references[$type];
+        $linked = $this->pdo->prepare(
+          'SELECT 1 FROM ' . $reference['table'] . ' WHERE ' . $reference['column'] . ' = :id LIMIT 1'
+        );
+        $linked->execute([':id' => (int)$id]);
+        if ($linked->fetchColumn()) {
+          $this->pdo->rollBack();
+          return 'linked';
+        }
+      }
+
+      $delete = $this->pdo->prepare(
+        'DELETE FROM ' . $tables[$type] . ' WHERE id = :id AND deleted_at IS NOT NULL'
+      );
+      $delete->execute([':id' => (int)$id]);
+      $deleted = $delete->rowCount() === 1;
+      if ($deleted) {
+        $purgeArchive = $this->pdo->prepare(
+          'DELETE FROM deleted_records WHERE entity_type = :entity_type AND entity_id = :entity_id'
+        );
+        $purgeArchive->execute([
+          ':entity_type' => $type,
+          ':entity_id' => (int)$id,
+        ]);
+        $this->recordAction('suppression_definitive', $type, $id, $userId);
+      }
+      $this->pdo->commit();
+
+      return $deleted ? 'deleted' : 'not_found';
+    } catch (Throwable $error) {
+      if ($this->pdo->inTransaction()) {
+        $this->pdo->rollBack();
+      }
+      throw $error;
+    }
+  }
+
+  public function recentActions() {
+    return $this->pdo->query(
+      "SELECT a.action, a.entity_type, a.entity_id, a.created_at,
+              COALESCE(u.prenom || ' ' || u.nom, 'Compte supprimé') AS user_name
+       FROM action_logs a
+       LEFT JOIN users u ON u.id = a.user_id
+       ORDER BY a.created_at DESC, a.id DESC
+       LIMIT 200"
+    )->fetchAll();
+  }
+
+  private function recordAction($action, $type, $id, $userId) {
+    $statement = $this->pdo->prepare(
+      'INSERT INTO action_logs (action, entity_type, entity_id, user_id)
+       VALUES (:action, :entity_type, :entity_id, :user_id)'
+    );
+    $statement->execute([
+      ':action' => $action,
+      ':entity_type' => $type,
+      ':entity_id' => (int)$id,
+      ':user_id' => (int)$userId,
+    ]);
   }
 
   private function snapshot($type, $id) {

@@ -32,7 +32,7 @@
       L’élément a été archivé. Ses données et ses éléments liés restent conservés.
 
       <?php if (!empty($canDelete)): ?>
-        <a href="/admin/archive">Consulter les archives</a>
+        <a href="/corbeille">Consulter la corbeille</a>
       <?php endif; ?>
     </div>
   <?php endif; ?>

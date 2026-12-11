@@ -277,10 +277,71 @@ class CatalogController {
     $records = (new CatalogRepository(Flight::db()))->deletedRecords();
     Flight::render('admin/archive', [
       'user' => $user,
-      'activePath' => '/admin/archive',
+      'activePath' => '/corbeille',
       'records' => $records,
       'entityLabels' => ['clients' => 'Client', 'produits' => 'Produit', 'commandes' => 'Commande'],
     ]);
+  }
+
+  public static function journal() {
+    $user = require_login(['administrateur']);
+    $records = (new CatalogRepository(Flight::db()))->recentActions();
+    Flight::render('admin/journal', [
+      'user' => $user,
+      'activePath' => '/admin/journal',
+      'records' => $records,
+      'entityLabels' => ['clients' => 'Client', 'produits' => 'Produit', 'commandes' => 'Commande'],
+      'actionLabels' => [
+        'restauration' => 'Restauration',
+        'suppression_definitive' => 'Suppression définitive',
+      ],
+    ]);
+  }
+
+  public static function restore($type, $id) {
+    $user = require_login(['gestionnaire', 'administrateur']);
+    csrf_check();
+
+    $id = filter_var($id, FILTER_VALIDATE_INT);
+    if (!$id || $id < 1 || !in_array($type, ['clients', 'produits', 'commandes'], true)) {
+      Flight::response()->status(404);
+      Flight::render('errors/404', ['user' => $user]);
+      return;
+    }
+
+    $restored = (new CatalogRepository(Flight::db()))->restore($type, $id, $user['id']);
+    if (!$restored) {
+      Flight::response()->status(404);
+      Flight::render('errors/404', ['user' => $user]);
+      return;
+    }
+
+    Flight::redirect('/corbeille?restaure=1');
+  }
+
+  public static function permanentlyDelete($type, $id) {
+    $user = require_login(['administrateur']);
+    csrf_check();
+
+    $id = filter_var($id, FILTER_VALIDATE_INT);
+    if (!$id || $id < 1 || !in_array($type, ['clients', 'produits', 'commandes'], true)) {
+      Flight::response()->status(404);
+      Flight::render('errors/404', ['user' => $user]);
+      return;
+    }
+
+    $result = (new CatalogRepository(Flight::db()))->permanentlyDelete($type, $id, $user['id']);
+    if ($result === 'linked') {
+      Flight::redirect('/corbeille?conserve=1');
+      return;
+    }
+    if ($result !== 'deleted') {
+      Flight::response()->status(404);
+      Flight::render('errors/404', ['user' => $user]);
+      return;
+    }
+
+    Flight::redirect('/corbeille?supprime-definitivement=1');
   }
 
   private static function queryString($value) {
